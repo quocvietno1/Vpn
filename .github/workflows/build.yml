@@ -12,9 +12,15 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: chmod +x gradlew
+      - name: Tao keystore
+        run: |
+          keytool -genkeypair -keystore "$GITHUB_WORKSPACE/dummy.jks" -storepass 123456 -keypass 123456 -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=a"
+          echo "storeFile=$GITHUB_WORKSPACE/dummy.jks" > keystore.properties
+          echo "storePassword=123456" >> keystore.properties
+          echo "keyAlias=key" >> keystore.properties
+          echo "keyPassword=123456" >> keystore.properties
       - run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: netguard-apk
           path: app/build/outputs/apk/**/*.apk
-          
