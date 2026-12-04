@@ -17,3 +17,4 @@ jobs:
         with:
           name: netguard-apk
           path: app/build/outputs/apk/**/*.apk
+          
