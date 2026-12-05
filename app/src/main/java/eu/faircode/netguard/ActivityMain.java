@@ -157,6 +157,9 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                 ServiceSinkhole.stop("UI", this, false);
         }
 
+        findViewById(R.id.swipeRefresh).setVisibility(View.GONE);
+        findViewById(R.id.rvApplication).setVisibility(View.GONE);
+
         // Action bar
         final View actionView = getLayoutInflater().inflate(R.layout.actionmain, null, false);
         ivIcon = actionView.findViewById(R.id.ivIcon);
