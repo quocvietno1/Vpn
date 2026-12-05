@@ -43,7 +43,9 @@ import javax.xml.parsers.SAXParserFactory;
  * <domain port="443" protocol="tcp">example.com</domain>   domain (port/protocol optional, "*.example.com" = subdomains)
  * <port protocol="udp">443</port>                           port (protocol optional)
  * <ip port="8080">1.2.3.4</ip>                              IP address (port/protocol optional)
- * <rule daddr="x" dport="443" protocol="6" block="1"/>      NetGuard export format (pkg is ignored)
+ * <rule pkg="p" daddr="x" dport="443" protocol="6" block="1"/>  NetGuard export format
+ * An optional pkg="com.example.app" attribute limits an entry to that application;
+ * without pkg (or with pkg="*") the entry applies to all applications.
  */
 public class BlockConfig {
     private static final String TAG = "NetGuard.Block";
@@ -54,6 +56,7 @@ public class BlockConfig {
         int port;     // 0 = any
         String addr;  // lower case domain (maybe "*.x") or numeric IP
         boolean wildcard;
+        String pkg;   // null = all applications
     }
 
     private static volatile boolean enabled = false;
@@ -107,34 +110,57 @@ public class BlockConfig {
         if (name.endsWith("."))
             name = name.substring(0, name.length() - 1);
         for (Entry e : listDomains)
-            if (e.protocol == 0 && e.port == 0 && matchName(e, name))
+            if (e.pkg == null && e.protocol == 0 && e.port == 0 && matchName(e, name))
                 return true;
         return false;
     }
 
-    // Packet level: ports, IP addresses and domains restricted to a port/protocol
+    // Packet level: ports, IP addresses and domains restricted to a port/protocol or application
     public static boolean isBlocked(Context context, Packet packet) {
         if (!enabled)
             return false;
 
         int protocol = packet.protocol;
         int port = packet.dport;
+        String[] pkgs = null;
 
-        for (Entry e : listPorts)
-            if (matchProtocol(e, protocol) && e.port == port)
-                return true;
+        for (Entry e : listPorts) {
+            if (!matchProtocol(e, protocol) || e.port != port)
+                continue;
+            if (e.pkg != null) {
+                if (pkgs == null)
+                    pkgs = getPackages(context, packet.uid);
+                if (!hasPackage(pkgs, e.pkg))
+                    continue;
+            }
+            return true;
+        }
 
         String daddr = (packet.daddr == null ? "" : packet.daddr.toLowerCase(Locale.ROOT));
-        for (Entry e : listIps)
-            if (matchProtocol(e, protocol) && (e.port == 0 || e.port == port) && sameIp(e.addr, daddr))
-                return true;
+        for (Entry e : listIps) {
+            if (!matchProtocol(e, protocol) || !(e.port == 0 || e.port == port) || !sameIp(e.addr, daddr))
+                continue;
+            if (e.pkg != null) {
+                if (pkgs == null)
+                    pkgs = getPackages(context, packet.uid);
+                if (!hasPackage(pkgs, e.pkg))
+                    continue;
+            }
+            return true;
+        }
 
         List<String> names = null;
         for (Entry e : listDomains) {
-            if (e.protocol == 0 && e.port == 0)
+            if (e.pkg == null && e.protocol == 0 && e.port == 0)
                 continue; // handled by DNS blocking
             if (!matchProtocol(e, protocol) || !(e.port == 0 || e.port == port))
                 continue;
+            if (e.pkg != null) {
+                if (pkgs == null)
+                    pkgs = getPackages(context, packet.uid);
+                if (!hasPackage(pkgs, e.pkg))
+                    continue;
+            }
             if (names == null)
                 names = DatabaseHelper.getInstance(context).getQNames(packet.daddr);
             for (String name : names)
@@ -142,6 +168,23 @@ public class BlockConfig {
                     return true;
         }
 
+        return false;
+    }
+
+    private static String[] getPackages(Context context, int uid) {
+        try {
+            String[] pkgs = context.getPackageManager().getPackagesForUid(uid);
+            return (pkgs == null ? new String[0] : pkgs);
+        } catch (Throwable ex) {
+            Log.w(TAG, ex.toString());
+            return new String[0];
+        }
+    }
+
+    private static boolean hasPackage(String[] pkgs, String pkg) {
+        for (String p : pkgs)
+            if (pkg.equals(p))
+                return true;
         return false;
     }
 
@@ -202,10 +245,12 @@ public class BlockConfig {
         private String protocol;
         private String port;
         private String value;
+        private String pkg;
 
         @Override
         public void startElement(String uri, String localName, String qName, Attributes attributes) {
             text.setLength(0);
+            pkg = attributes.getValue("pkg");
             protocol = attributes.getValue("protocol");
             port = attributes.getValue("port");
             String v = attributes.getValue("name");
@@ -226,7 +271,7 @@ public class BlockConfig {
                 add(Util.isNumericAddress(daddr) ? ips : domains,
                         parseProtocol(attributes.getValue("protocol")),
                         parsePort(attributes.getValue("dport")),
-                        daddr);
+                        daddr, pkg);
             }
         }
 
@@ -242,17 +287,17 @@ public class BlockConfig {
                 return;
 
             if (qName.equals("domain"))
-                add(domains, parseProtocol(protocol), parsePort(port), content);
+                add(domains, parseProtocol(protocol), parsePort(port), content, pkg);
             else if (qName.equals("ip"))
-                add(ips, parseProtocol(protocol), parsePort(port), content);
+                add(ips, parseProtocol(protocol), parsePort(port), content, pkg);
             else if (qName.equals("port")) {
                 int p = parsePort(content);
                 if (p > 0)
-                    add(ports, parseProtocol(protocol), p, "");
+                    add(ports, parseProtocol(protocol), p, "", pkg);
             }
         }
 
-        private void add(List<Entry> list, int protocol, int port, String addr) {
+        private void add(List<Entry> list, int protocol, int port, String addr, String pkg) {
             Entry e = new Entry();
             e.protocol = protocol;
             e.port = port;
@@ -261,6 +306,8 @@ public class BlockConfig {
             if (e.addr.startsWith("."))
                 e.addr = "*" + e.addr;
             e.wildcard = e.addr.startsWith("*.");
+            if (!TextUtils.isEmpty(pkg) && !"*".equals(pkg.trim()) && !"all".equalsIgnoreCase(pkg.trim()))
+                e.pkg = pkg.trim();
             list.add(e);
         }
     }
