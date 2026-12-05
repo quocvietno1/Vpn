@@ -9,6 +9,7 @@
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:layout_gravity="center_vertical"
+        android:visibility="gone"
         android:src="@drawable/ic_security_white_24dp" />
 
     <ImageView
@@ -38,5 +39,6 @@
         android:layout_marginLeft="16dp"
         android:layout_marginStart="16dp"
         android:src="@drawable/ic_attach_money_white_24dp"
+        android:visibility="gone"
         android:visibility="invisible" />
 </LinearLayout>
