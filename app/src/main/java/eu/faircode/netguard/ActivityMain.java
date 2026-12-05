@@ -88,6 +88,9 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         // Tu nap lai moi khi noi dung file XML thay doi.
         importDefaultConfig(prefs);
 
+        // Ep bat san 3 muc ghi nhat ky / loc / thong bao (ghi de ca gia tri trong XML)
+        applyFixedSettings(prefs);
+
         // Bo qua man hinh dieu khoan cua ban goc
         prefs.edit().putBoolean("initialized", true).apply();
 
@@ -379,6 +382,21 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                 } catch (IOException ignored) {
                 }
         }
+    }
+
+    // 3 o tick trong hop thoai cai dat nhat ky cua NetGuard:
+    //  - log_app       : ghi nhat ky cac dia chi bi chan
+    //  - filter        : cho phep loc de ghi nhat ky dia chi duoc phep
+    //  - notify_access : thong bao truy cap cho dia chi moi
+    // Muon doi thanh false thi sua o day.
+    private void applyFixedSettings(SharedPreferences prefs) {
+        SharedPreferences.Editor editor = prefs.edit();
+        if (Util.canFilter(this)) {
+            editor.putBoolean("log_app", true);
+            editor.putBoolean("filter", true);
+        }
+        editor.putBoolean("notify_access", true);
+        editor.apply();
     }
 
     private static boolean isSkippedKey(String key) {
