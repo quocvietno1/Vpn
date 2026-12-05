@@ -285,4 +285,6 @@
         <item>UDP</item>
         <item>TCP</item>
     </string-array>
+    <string name="btn_vpn_on">Bật VPN</string>
+    <string name="btn_vpn_off">Tắt VPN</string>
 </resources>
