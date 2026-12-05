@@ -12,9 +12,13 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: chmod +x gradlew
+      - uses: actions/cache@v4
+        with:
+          path: dummy.jks
+          key: keystore-v1
       - name: Tao keystore
         run: |
-          keytool -genkeypair -keystore "$GITHUB_WORKSPACE/dummy.jks" -storepass 123456 -keypass 123456 -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=a"
+          [ -f dummy.jks ] || keytool -genkeypair -keystore dummy.jks -storepass 123456 -keypass 123456 -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=a"
           echo "storeFile=$GITHUB_WORKSPACE/dummy.jks" > keystore.properties
           echo "storePassword=123456" >> keystore.properties
           echo "keyAlias=key" >> keystore.properties
