@@ -2017,7 +2017,7 @@ public class ServiceSinkhole extends VpnService implements SharedPreferences.OnS
         lock.readLock().lock();
         boolean blocked = (mapHostsBlocked.containsKey(name) && mapHostsBlocked.get(name));
         lock.readLock().unlock();
-        return blocked;
+        return blocked || BlockConfig.isDomainBlockedDns(name);
     }
 
     // Called from native code
@@ -2055,7 +2055,16 @@ public class ServiceSinkhole extends VpnService implements SharedPreferences.OnS
         packet.allowed = false;
         if (prefs.getBoolean("filter", false)) {
             // https://android.googlesource.com/platform/system/core/+/master/include/private/android_filesystem_config.h
-            if (packet.protocol == 17 /* UDP */ && !prefs.getBoolean("filter_udp", false)) {
+            if (BlockConfig.isEnabled()) {
+                // Allow everything, except what is listed in assets/config.xml
+                if (packet.uid == Process.myUid())
+                    packet.allowed = true;
+                else {
+                    packet.allowed = !BlockConfig.isBlocked(this, packet);
+                    if (!packet.allowed)
+                        Log.i(TAG, "Blocking (config) " + packet);
+                }
+            } else if (packet.protocol == 17 /* UDP */ && !prefs.getBoolean("filter_udp", false)) {
                 // Allow unfiltered UDP
                 packet.allowed = true;
                 Log.i(TAG, "Allowing UDP " + packet);
@@ -2388,7 +2397,6 @@ public class ServiceSinkhole extends VpnService implements SharedPreferences.OnS
                 if (Intent.ACTION_PACKAGE_ADDED.equals(intent.getAction())) {
                     // Application added
                     Rule.clearCache(context);
-                    ConfigPresets.reapplyRules(context);
 
                     if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
                         // Show notification
