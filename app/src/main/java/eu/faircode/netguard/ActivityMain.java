@@ -19,46 +19,44 @@ package eu.faircode.netguard;
     Copyright 2015-2026 by Marcel Bokhorst (M66B)
 */
 
-import android.content.Context;
+import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
-import android.util.TypedValue;
-import android.util.Xml;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.preference.PreferenceManager;
 
-import org.xmlpull.v1.XmlPullParser;
-
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.zip.CRC32;
-
+// Stripped down UI: only a "VPN on" and a "VPN off" button.
+// Filtering/logging/notifications are always enabled for all applications (see ConfigPresets).
 public class ActivityMain extends AppCompatActivity implements SharedPreferences.OnSharedPreferenceChangeListener {
     private static final String TAG = "NetGuard.Main";
 
-    private static final int REQUEST_VPN = 1;
-    public static final int REQUEST_ROAMING = 3;
+    private boolean running = false;
+    private Button btnOn;
+    private Button btnOff;
 
-    // Giu lai cac hang so nay vi cac file khac (ServiceSinkhole, AdapterRule...) con dung
+    private static final int REQUEST_VPN = 1;
+    private static final int REQUEST_INVITE = 2;
+    public static final int REQUEST_ROAMING = 3;
+    private static final int REQUEST_NOTIFICATIONS = 4;
+
+    private static final int MIN_SDK = Build.VERSION_CODES.LOLLIPOP_MR1;
+
+    // Still used by ServiceSinkhole / other classes
     public static final String ACTION_RULES_CHANGED = "eu.faircode.netguard.ACTION_RULES_CHANGED";
     public static final String ACTION_QUEUE_CHANGED = "eu.faircode.netguard.ACTION_QUEUE_CHANGED";
     public static final String EXTRA_REFRESH = "Refresh";
@@ -69,32 +67,47 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
     public static final String EXTRA_METERED = "Metered";
     public static final String EXTRA_SIZE = "Size";
 
-    // Luu ma kiem tra (CRC) cua default_config.xml da nap; XML doi noi dung thi nap lai
-    private static final String PREF_DEFAULTS_HASH = "defaults_hash";
-
-    private Button btnToggle;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Log.i(TAG, "Create version=" + Util.getSelfVersionName(this) + "/" + Util.getSelfVersionCode(this));
+        Util.logExtras(getIntent());
+
+        // Check minimum Android version
+        if (Build.VERSION.SDK_INT < MIN_SDK) {
+            Log.i(TAG, "SDK=" + Build.VERSION.SDK_INT);
+            super.onCreate(savedInstanceState);
+            setContentView(R.layout.android);
+            return;
+        }
+
+        // Check for Xposed
+        if (Util.hasXposed(this)) {
+            Log.i(TAG, "Xposed running");
+            super.onCreate(savedInstanceState);
+            setContentView(R.layout.xposed);
+            return;
+        }
+
         Util.setTheme(this);
         super.onCreate(savedInstanceState);
+        setContentView(R.layout.main);
 
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        if (getSupportActionBar() != null)
+            getSupportActionBar().hide();
+
+        running = true;
+
+        final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        boolean enabled = prefs.getBoolean("enabled", false);
         boolean initialized = prefs.getBoolean("initialized", false);
 
+        // Upgrade / first start defaults (no EULA dialog)
         ReceiverAutostart.upgrade(initialized, this);
-
-        // Nap cau hinh XML nhung san (res/raw/default_config.xml).
-        // Tu nap lai moi khi noi dung file XML thay doi.
-        importDefaultConfig(prefs);
-
-        // Ep bat san 3 muc ghi nhat ky / loc / thong bao (ghi de ca gia tri trong XML)
-        applyFixedSettings(prefs);
-
-        // Bo qua man hinh dieu khoan cua ban goc
         prefs.edit().putBoolean("initialized", true).apply();
 
-        boolean enabled = prefs.getBoolean("enabled", false);
+        // Force filtering for all applications + load bundled block config
+        ConfigPresets.ensure(this);
+
         if (!getIntent().hasExtra(EXTRA_APPROVE)) {
             if (enabled)
                 ServiceSinkhole.start("UI", this);
@@ -102,100 +115,125 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                 ServiceSinkhole.stop("UI", this, false);
         }
 
-        if (getSupportActionBar() != null)
-            getSupportActionBar().hide();
+        btnOn = findViewById(R.id.btnVpnOn);
+        btnOff = findViewById(R.id.btnVpnOff);
 
-        buildUi();
-        updateButton(enabled);
+        btnOn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                turnOn();
+            }
+        });
+
+        btnOff.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                turnOff();
+            }
+        });
+
+        updateButtons(enabled);
 
         prefs.registerOnSharedPreferenceChangeListener(this);
 
-        checkExtras(getIntent());
+        // Needed for the VPN foreground notification and access notifications
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+
+        checkApprove(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
+        Log.i(TAG, "New intent");
+        Util.logExtras(intent);
         super.onNewIntent(intent);
+
+        if (Build.VERSION.SDK_INT < MIN_SDK || Util.hasXposed(this))
+            return;
+
         setIntent(intent);
-        checkExtras(intent);
+        checkApprove(intent);
     }
 
     @Override
     protected void onResume() {
+        Log.i(TAG, "Resume");
         super.onResume();
-        updateButton(PreferenceManager.getDefaultSharedPreferences(this).getBoolean("enabled", false));
+
+        if (Build.VERSION.SDK_INT < MIN_SDK || Util.hasXposed(this))
+            return;
+
+        // Keep the buttons in sync (tile, widget or notification may have changed the state)
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        updateButtons(prefs.getBoolean("enabled", false));
     }
 
     @Override
-    protected void onDestroy() {
+    public void onDestroy() {
+        Log.i(TAG, "Destroy");
+
+        if (Build.VERSION.SDK_INT < MIN_SDK || Util.hasXposed(this)) {
+            super.onDestroy();
+            return;
+        }
+
+        running = false;
         PreferenceManager.getDefaultSharedPreferences(this).unregisterOnSharedPreferenceChangeListener(this);
+
         super.onDestroy();
     }
 
-    // ---------------------------------------------------------------- UI
-
-    private void buildUi() {
-        FrameLayout root = new FrameLayout(this);
-
-        btnToggle = new Button(this);
-        btnToggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        btnToggle.setTextColor(Color.WHITE);
-        btnToggle.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                onToggle();
-            }
-        });
-
-        int size = Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, 200, getResources().getDisplayMetrics()));
-        root.addView(btnToggle, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
-
-        setContentView(root);
+    private void checkApprove(Intent intent) {
+        // VPN needs (re)approval, for example after a reboot
+        if (intent != null && intent.hasExtra(EXTRA_APPROVE)) {
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+            if (prefs.getBoolean("enabled", false))
+                turnOn();
+        }
     }
 
-    private void updateButton(boolean enabled) {
-        if (btnToggle == null)
-            return;
-
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(Color.parseColor(enabled ? "#2E7D32" : "#C62828"));
-        btnToggle.setBackground(bg);
-
-        // "B\u1EACT" = BẬT, "T\u1EAET" = TẮT
-        btnToggle.setText(enabled ? "B\u1EACT" : "T\u1EAET");
+    private void updateButtons(boolean enabled) {
+        if (btnOn != null)
+            btnOn.setEnabled(!enabled);
+        if (btnOff != null)
+            btnOff.setEnabled(enabled);
     }
 
-    // ---------------------------------------------------------------- Bat / tat
-
-    private void onToggle() {
+    private void turnOff() {
+        Log.i(TAG, "Turn off");
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        if (prefs.getBoolean("enabled", false)) {
-            prefs.edit().putBoolean("enabled", false).apply();
-            ServiceSinkhole.stop("switch off", this, false);
-        } else
-            turnOn(prefs);
+        prefs.edit().putBoolean("enabled", false).apply();
+        ServiceSinkhole.stop("switch off", this, false);
     }
 
-    private void turnOn(SharedPreferences prefs) {
+    private void turnOn() {
+        Log.i(TAG, "Turn on");
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        prefs.edit().putBoolean("enabled", true).apply();
+
         try {
             String alwaysOn = Settings.Secure.getString(getContentResolver(), "always_on_vpn_app");
             Log.i(TAG, "Always-on=" + alwaysOn);
-            if (!TextUtils.isEmpty(alwaysOn)) {
+            if (!TextUtils.isEmpty(alwaysOn))
                 if (getPackageName().equals(alwaysOn)) {
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && prefs.getBoolean("filter", false)) {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                            prefs.getBoolean("filter", false)) {
                         int lockdown = Settings.Secure.getInt(getContentResolver(), "always_on_vpn_lockdown", 0);
+                        Log.i(TAG, "Lockdown=" + lockdown);
                         if (lockdown != 0) {
+                            prefs.edit().putBoolean("enabled", false).apply();
                             Toast.makeText(this, R.string.msg_always_on_lockdown, Toast.LENGTH_LONG).show();
                             return;
                         }
                     }
                 } else {
+                    prefs.edit().putBoolean("enabled", false).apply();
                     Toast.makeText(this, R.string.msg_always_on, Toast.LENGTH_LONG).show();
                     return;
                 }
-            }
         } catch (Throwable ex) {
             Log.e(TAG, ex.toString() + "\n" + Log.getStackTraceString(ex));
         }
@@ -209,57 +247,69 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                 Log.i(TAG, "Prepare done");
                 onActivityResult(REQUEST_VPN, RESULT_OK, null);
             } else {
-                try {
-                    // Hop thoai xin quyen VPN cua he thong
-                    startActivityForResult(prepare, REQUEST_VPN);
-                } catch (Throwable ex) {
-                    Log.e(TAG, ex.toString() + "\n" + Log.getStackTraceString(ex));
-                    onActivityResult(REQUEST_VPN, RESULT_CANCELED, null);
-                }
+                Log.i(TAG, "Start intent=" + prepare);
+                // System VPN permission dialog (com.android.vpndialogs.ConfirmDialog)
+                startActivityForResult(prepare, REQUEST_VPN);
             }
         } catch (Throwable ex) {
+            // Prepare failed
             Log.e(TAG, ex.toString() + "\n" + Log.getStackTraceString(ex));
             prefs.edit().putBoolean("enabled", false).apply();
         }
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        Log.i(TAG, "onActivityResult request=" + requestCode + " ok=" + (resultCode == RESULT_OK));
+    protected void onActivityResult(int requestCode, int resultCode, final Intent data) {
+        Log.i(TAG, "onActivityResult request=" + requestCode + " result=" + resultCode + " ok=" + (resultCode == RESULT_OK));
+        Util.logExtras(data);
 
         if (requestCode == REQUEST_VPN) {
+            // Handle VPN approval
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
             prefs.edit().putBoolean("enabled", resultCode == RESULT_OK).apply();
-            if (resultCode == RESULT_OK) {
+            if (resultCode == RESULT_OK)
                 ServiceSinkhole.start("prepared", this);
-                Toast.makeText(this, R.string.msg_on, Toast.LENGTH_LONG).show();
-            } else if (resultCode == RESULT_CANCELED)
+            else if (resultCode == RESULT_CANCELED)
                 Toast.makeText(this, R.string.msg_vpn_cancelled, Toast.LENGTH_LONG).show();
-        } else
+
+        } else if (requestCode == REQUEST_INVITE) {
+            // Do nothing
+
+        } else {
+            Log.w(TAG, "Unknown activity result request=" + requestCode);
             super.onActivityResult(requestCode, resultCode, data);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_ROAMING) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+                ServiceSinkhole.reload("permission granted", this, false);
+        } else if (requestCode == REQUEST_NOTIFICATIONS) {
+            if (grantResults.length > 0 && grantResults[0] != PackageManager.PERMISSION_GRANTED &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(this,
+                            Manifest.permission.POST_NOTIFICATIONS))
+                try {
+                    Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    Uri uri = Uri.fromParts("package", getPackageName(), null);
+                    intent.setData(uri);
+                    startActivity(intent);
+                } catch (Throwable ex) {
+                    Log.e(TAG, ex + "\n" + Log.getStackTraceString(ex));
+                }
+        }
     }
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences prefs, String name) {
+        Log.i(TAG, "Preference " + name + "=" + prefs.getAll().get(name));
         if ("enabled".equals(name))
-            updateButton(prefs.getBoolean("enabled", false));
+            updateButtons(prefs.getBoolean(name, false));
     }
-
-    // Thong bao "can duyet lai VPN" tu service se mo app voi extra nay
-    private void checkExtras(Intent intent) {
-        if (intent.hasExtra(EXTRA_APPROVE)) {
-            Log.i(TAG, "Requesting VPN approval");
-            turnOn(PreferenceManager.getDefaultSharedPreferences(this));
-        }
-    }
-
-    // ---------------------------------------------------------------- Nap cau hinh XML
-
-    private SharedPreferences sectionPrefs(String tag) {
-        if ("application".equals(tag))
-            return PreferenceManager.getDefaultSharedPreferences(this);
-        if ("mobile".equals(tag) || "other".equals(tag))
-            return getSharedPreferences("other", Context.MODE_PRIVATE);
+}
+other", Context.MODE_PRIVATE);
         if ("wifi".equals(tag) ||
                 "screen_wifi".equals(tag) ||
                 "screen_other".equals(tag) ||
