@@ -20,8 +20,8 @@
 -renamesourcefileattribute SourceFile
 -keepattributes SourceFile,LineNumberTable
 
-#NetGuard
--keepnames class eu.faircode.netguard.** { *; }
+#VietMagic
+-keepnames class com.vietmagic.app.** { *; }
 
 #JNI
 -keepclasseswithmembernames class * {
@@ -29,19 +29,19 @@
 }
 
 #JNI callbacks
--keep class eu.faircode.netguard.Allowed { *; }
--keep class eu.faircode.netguard.Packet { *; }
--keep class eu.faircode.netguard.ResourceRecord { *; }
--keep class eu.faircode.netguard.Usage { *; }
--keep class eu.faircode.netguard.ServiceSinkhole {
+-keep class com.vietmagic.app.Allowed { *; }
+-keep class com.vietmagic.app.Packet { *; }
+-keep class com.vietmagic.app.ResourceRecord { *; }
+-keep class com.vietmagic.app.Usage { *; }
+-keep class com.vietmagic.app.ServiceSinkhole {
     void nativeExit(java.lang.String);
     void nativeError(int, java.lang.String);
-    void logPacket(eu.faircode.netguard.Packet);
-    void dnsResolved(eu.faircode.netguard.ResourceRecord);
+    void logPacket(com.vietmagic.app.Packet);
+    void dnsResolved(com.vietmagic.app.ResourceRecord);
     boolean isDomainBlocked(java.lang.String);
     int getUidQ(int, int, java.lang.String, int, java.lang.String, int);
-    eu.faircode.netguard.Allowed isAddressAllowed(eu.faircode.netguard.Packet);
-    void accountUsage(eu.faircode.netguard.Usage);
+    com.vietmagic.app.Allowed isAddressAllowed(com.vietmagic.app.Packet);
+    void accountUsage(com.vietmagic.app.Usage);
 }
 
 #AndroidX

@@ -1,28 +1,28 @@
 
 cmake_minimum_required(VERSION 3.4.1)
 
-project(netguard)
+project(vietmagic)
 
-add_library( netguard
+add_library( vietmagic
              SHARED
-             src/main/jni/netguard/netguard.c
-             src/main/jni/netguard/session.c
-             src/main/jni/netguard/ip.c
-             src/main/jni/netguard/tcp.c
-             src/main/jni/netguard/udp.c
-             src/main/jni/netguard/icmp.c
-             src/main/jni/netguard/tls.c
-             src/main/jni/netguard/dns.c
-             src/main/jni/netguard/dhcp.c
-             src/main/jni/netguard/pcap.c
-             src/main/jni/netguard/util.c )
+             src/main/jni/vietmagic/vietmagic.c
+             src/main/jni/vietmagic/session.c
+             src/main/jni/vietmagic/ip.c
+             src/main/jni/vietmagic/tcp.c
+             src/main/jni/vietmagic/udp.c
+             src/main/jni/vietmagic/icmp.c
+             src/main/jni/vietmagic/tls.c
+             src/main/jni/vietmagic/dns.c
+             src/main/jni/vietmagic/dhcp.c
+             src/main/jni/vietmagic/pcap.c
+             src/main/jni/vietmagic/util.c )
 
-include_directories( src/main/jni/netguard/ )
+include_directories( src/main/jni/vietmagic/ )
 
 find_library( log-lib
               log )
 
-target_link_libraries( netguard
+target_link_libraries( vietmagic
                        ${log-lib} )
 
-target_link_options(netguard PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_options(vietmagic PRIVATE "-Wl,-z,max-page-size=16384")

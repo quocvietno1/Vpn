@@ -3,7 +3,7 @@
     <PreferenceScreen
         android:key="screen_defaults"
         android:title="@string/setting_defaults">
-        <eu.faircode.netguard.InsetPreference
+        <com.vietmagic.app.InsetPreference
             android:key="top_inset" />
         <PreferenceCategory
             android:key="category_defaults"
@@ -40,7 +40,7 @@
     <PreferenceScreen
         android:key="screen_options"
         android:title="@string/setting_options">
-        <eu.faircode.netguard.InsetPreference
+        <com.vietmagic.app.InsetPreference
             android:key="top_inset" />
         <PreferenceCategory
             android:key="category_options"
@@ -80,7 +80,7 @@
     <PreferenceScreen
         android:key="screen_network_options"
         android:title="@string/setting_network_options">
-        <eu.faircode.netguard.InsetPreference
+        <com.vietmagic.app.InsetPreference
             android:key="top_inset" />
         <PreferenceCategory
             android:key="category_network_options"
@@ -159,7 +159,7 @@
     <PreferenceScreen
         android:key="screen_advanced_options"
         android:title="@string/setting_advanced_options">
-        <eu.faircode.netguard.InsetPreference
+        <com.vietmagic.app.InsetPreference
             android:key="top_inset" />
         <PreferenceCategory
             android:key="category_advanced_options"
@@ -291,7 +291,7 @@
     <PreferenceScreen
         android:key="screen_stats"
         android:title="@string/setting_stats_category">
-        <eu.faircode.netguard.InsetPreference
+        <com.vietmagic.app.InsetPreference
             android:key="top_inset" />
         <PreferenceCategory
             android:key="category_stats"
@@ -322,7 +322,7 @@
     <PreferenceScreen
         android:key="screen_backup"
         android:title="@string/setting_backup">
-        <eu.faircode.netguard.InsetPreference
+        <com.vietmagic.app.InsetPreference
             android:key="top_inset" />
         <PreferenceCategory
             android:key="category_backup"
@@ -340,8 +340,8 @@
                 android:key="hosts_import_append"
                 android:title="@string/setting_hosts_append" />
             <EditTextPreference
-                android:defaultValue="https://www.netguard.me/hosts"
-                android:hint="https://www.netguard.me/hosts"
+                android:defaultValue="https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
+                android:hint="https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
                 android:key="hosts_url"
                 android:title="@string/setting_hosts_url" />
             <Preference
@@ -354,7 +354,7 @@
     <PreferenceScreen
         android:key="screen_development"
         android:title="Development">
-        <eu.faircode.netguard.InsetPreference
+        <com.vietmagic.app.InsetPreference
             android:key="top_inset" />
         <PreferenceCategory
             android:key="category_development"
@@ -381,7 +381,7 @@
     <PreferenceScreen
         android:key="screen_technical"
         android:title="@string/setting_technical">
-        <eu.faircode.netguard.InsetPreference
+        <com.vietmagic.app.InsetPreference
             android:key="top_inset" />
         <PreferenceCategory
             android:key="category_technical"
