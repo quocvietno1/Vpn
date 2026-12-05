@@ -2388,6 +2388,7 @@ public class ServiceSinkhole extends VpnService implements SharedPreferences.OnS
                 if (Intent.ACTION_PACKAGE_ADDED.equals(intent.getAction())) {
                     // Application added
                     Rule.clearCache(context);
+                    ConfigPresets.reapplyRules(context);
 
                     if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
                         // Show notification
