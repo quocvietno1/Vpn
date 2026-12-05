@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="com.android.vending.BILLING" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -131,29 +130,9 @@
 
 
 
-        <activity
-            android:name=".ActivityPro"
-            android:configChanges="orientation|screenSize"
-            android:label="@string/title_pro"
-            android:parentActivityName=".ActivityMain">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".ActivityMain" />
-        </activity>
 
 
 
-        <activity
-            android:name=".ActivityForwardApproval"
-            android:configChanges="orientation|screenSize"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:theme="@style/AppDialog">
-            <intent-filter>
-                <action android:name="com.vietmagic.app.START_PORT_FORWARD" />
-                <action android:name="com.vietmagic.app.STOP_PORT_FORWARD" />
-            </intent-filter>
-        </activity>
 
         <service
             android:name=".ServiceSinkhole"
@@ -169,18 +148,6 @@
             </intent-filter>
         </service>
 
-        <service
-            android:name=".ServiceExternal"
-            android:exported="true"
-            android:foregroundServiceType="specialUse"
-            android:label="@string/app_name">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="VietMagic is a firewall app using the Android VPN service to filter traffic on the device. A foreground service is required to process internet traffic in real-time to be able to allow and block traffic as configured by the user of the app. There is no other way to do this, and other foreground service types are either too limited or not appropriate."  />
-            <intent-filter>
-                <action android:name="com.vietmagic.app.DOWNLOAD_HOSTS_FILE" />
-            </intent-filter>
-        </service>
 
         <service
             android:name=".ServiceTileMain"
@@ -193,38 +160,8 @@
             </intent-filter>
         </service>
 
-        <service
-            android:name=".ServiceTileGraph"
-            android:exported="true"
-            android:icon="@drawable/ic_equalizer_white_24dp"
-            android:label="@string/setting_stats_category"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
 
-        <service
-            android:name=".ServiceTileFilter"
-            android:exported="true"
-            android:icon="@drawable/ic_filter_list_white_24dp"
-            android:label="@string/setting_filter"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
 
-        <service
-            android:name=".ServiceTileLockdown"
-            android:exported="true"
-            android:icon="@drawable/ic_lock_outline_white_24dp"
-            android:label="@string/setting_lockdown"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
 
         <receiver
             android:name=".ReceiverAutostart"
@@ -257,17 +194,6 @@
                 android:resource="@xml/widgetmain" />
         </receiver>
 
-        <receiver
-            android:name=".WidgetLockdown"
-            android:exported="true"
-            android:label="@string/setting_lockdown">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widgetlockdown" />
-        </receiver>
 
         <receiver
             android:name=".WidgetAdmin"
@@ -277,8 +203,6 @@
             <intent-filter>
                 <action android:name="com.vietmagic.app.ON" />
                 <action android:name="com.vietmagic.app.OFF" />
-                <action android:name="com.vietmagic.app.LOCKDOWN_ON" />
-                <action android:name="com.vietmagic.app.LOCKDOWN_OFF" />
             </intent-filter>
         </receiver>
     </application>

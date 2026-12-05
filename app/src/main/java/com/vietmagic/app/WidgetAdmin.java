@@ -39,8 +39,6 @@ public class WidgetAdmin extends ReceiverAutostart {
     public static final String INTENT_ON = "com.vietmagic.app.ON";
     public static final String INTENT_OFF = "com.vietmagic.app.OFF";
 
-    public static final String INTENT_LOCKDOWN_ON = "com.vietmagic.app.LOCKDOWN_ON";
-    public static final String INTENT_LOCKDOWN_OFF = "com.vietmagic.app.LOCKDOWN_OFF";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -86,11 +84,6 @@ public class WidgetAdmin extends ReceiverAutostart {
                         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, new Date().getTime() + auto * 60 * 1000L, pi);
                 }
 
-            } else if (INTENT_LOCKDOWN_ON.equals(intent.getAction()) || INTENT_LOCKDOWN_OFF.equals(intent.getAction())) {
-                boolean lockdown = INTENT_LOCKDOWN_ON.equals(intent.getAction());
-                prefs.edit().putBoolean("lockdown", lockdown).apply();
-                ServiceSinkhole.reload("widget", context, false);
-                WidgetLockdown.updateWidgets(context);
             }
         } catch (Throwable ex) {
             Log.e(TAG, ex.toString() + "\n" + Log.getStackTraceString(ex));
