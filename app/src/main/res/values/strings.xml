@@ -372,4 +372,6 @@ Your internet traffic is not being sent to a remote VPN server.</string>
     </string-array>
 
     <string name="fingerprint" translatable="false">ef46f813d2c8a064d72c936b9b96d1cccc989378</string>
+    <string name="btn_vpn_on">Turn VPN on</string>
+    <string name="btn_vpn_off">Turn VPN off</string>
 </resources>
