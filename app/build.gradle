@@ -89,6 +89,7 @@ android {
     buildFeatures {
         aidl true
     }
+}
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
