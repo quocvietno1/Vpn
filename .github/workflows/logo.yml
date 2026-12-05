@@ -1,0 +1,128 @@
+name: Doi logo tu logo.png
+on:
+  workflow_dispatch:
+    inputs:
+      notif:
+        description: 'Icon thong bao tren thanh trang thai'
+        type: choice
+        options:
+          - giu-chu-V
+          - tu-logo
+        default: giu-chu-V
+permissions:
+  contents: write
+jobs:
+  logo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install pillow
+
+      - name: Tao icon tu logo.png
+        env:
+          NOTIF: ${{ inputs.notif }}
+        run: |
+          python3 - <<'PYEOF'
+          import os, sys, glob, statistics
+          from PIL import Image, ImageDraw
+
+          SRC = "logo.png"
+          RES = "app/src/main/res/"
+          DENS = {"mdpi": 1.0, "hdpi": 1.5, "xhdpi": 2.0, "xxhdpi": 3.0, "xxxhdpi": 4.0}
+
+          if not os.path.exists(SRC):
+              sys.exit("Khong thay logo.png o thu muc goc repo. Hay upload file ten dung 'logo.png' roi chay lai.")
+
+          im = Image.open(SRC).convert("RGBA")
+          w, h = im.size
+          s = max(w, h)
+          sq = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+          sq.paste(im, ((s - w) // 2, (s - h) // 2))          # canh giua thanh hinh vuong
+          if s < 512: print("CANH BAO: logo nho (%dpx), nen dung anh >= 512px de net" % s)
+
+          alpha = sq.getchannel("A")
+          hist = alpha.histogram()
+          transparent_ratio = sum(hist[:250]) / (s * s)
+          has_alpha = transparent_ratio > 0.02
+          print("logo %dx%d | co nen trong suot: %s (%.0f%%)" % (w, h, has_alpha, transparent_ratio * 100))
+
+          def resize(img, size): return img.resize((size, size), Image.LANCZOS)
+
+          # ---- mau nen cho adaptive icon
+          px = sq.load()
+          if has_alpha:
+              opaque = [px[x, y][:3] for x in range(0, s, max(1, s // 64)) for y in range(0, s, max(1, s // 64)) if px[x, y][3] > 200]
+              lum = statistics.mean(0.299 * r + 0.587 * g + 0.114 * b for r, g, b in opaque) if opaque else 128
+              bg = (255, 255, 255) if lum < 150 else (30, 30, 46)
+          else:
+              corners = [px[2, 2][:3], px[s - 3, 2][:3], px[2, s - 3][:3], px[s - 3, s - 3][:3]]
+              bg = tuple(int(statistics.median(c[i] for c in corners)) for i in range(3))
+          hexbg = "#%02X%02X%02X" % bg
+          print("mau nen adaptive:", hexbg)
+          with open(RES + "values/ic_launcher_background.xml", "w") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">%s</color>\n</resources>\n' % hexbg)
+
+          def foreground(size):
+              canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+              inner = int(size * 0.61)
+              logo = resize(sq, inner)
+              canvas.paste(logo, ((size - inner) // 2, (size - inner) // 2), logo)
+              return canvas
+
+          def legacy(size, round_=False):
+              base = Image.new("RGBA", (size, size), bg + (255,)) if has_alpha else Image.new("RGBA", (size, size), (0, 0, 0, 0))
+              logo = resize(sq, int(size * 0.80) if has_alpha else size)
+              base.paste(logo, ((size - logo.width) // 2, (size - logo.width) // 2), logo)
+              if has_alpha:   # bo goc cho de nhin
+                  m = Image.new("L", (size * 4, size * 4), 0)
+                  ImageDraw.Draw(m).rounded_rectangle((0, 0, size * 4 - 1, size * 4 - 1), radius=int(size * 4 * .22), fill=255)
+                  base.putalpha(m.resize((size, size), Image.LANCZOS))
+              if round_:
+                  m = Image.new("L", (size * 4, size * 4), 0)
+                  ImageDraw.Draw(m).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+                  r = Image.new("RGBA", (size, size), bg + (255,))
+                  r.paste(base, (0, 0), base)
+                  r.putalpha(m.resize((size, size), Image.LANCZOS))
+                  return r
+              return base
+
+          def silhouette(size, opacity=255):
+              pad = int(size * 0.08)
+              inner = size - 2 * pad
+              al = resize(alpha.convert("L").convert("RGBA"), inner).getchannel("R")   # silhouette tu kenh alpha
+              out = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+              mask = Image.new("L", (size, size), 0); mask.paste(al, (pad, pad))
+              mask = mask.point(lambda v: v * opacity // 255)
+              out.putalpha(mask)
+              return out
+
+          for d, m in DENS.items():
+              foreground(int(108 * m)).save(f"{RES}mipmap-{d}/ic_launcher_foreground.png")
+              legacy(int(48 * m)).save(f"{RES}mipmap-{d}/ic_launcher.png")
+              legacy(int(48 * m), True).save(f"{RES}mipmap-{d}/ic_launcher_round.png")
+              # icon logo trong app (widget, thong bao, tile)
+              if os.path.exists(f"{RES}drawable-{d}/ic_security_color_24dp.png"):
+                  resize(sq, int(48 * m)).save(f"{RES}drawable-{d}/ic_security_color_24dp.png")
+              if has_alpha and os.environ.get("NOTIF", "") == "tu-logo":
+                  silhouette(int(24 * m)).save(f"{RES}drawable-{d}/ic_security_white_24dp.png")
+                  silhouette(int(48 * m), 153).save(f"{RES}drawable-{d}/ic_security_white_24dp_60.png")
+          legacy(512).save("app/src/main/ic_launcher-web.png")
+          legacy(512, True).save("app/src/main/ic_launcher_round-web.png")
+          if not (has_alpha and os.environ.get("NOTIF", "") == "tu-logo"):
+              print("Icon thong bao tren thanh trang thai: giu nguyen chu V trang (Android bat buoc icon thong bao la hinh trang tren nen trong suot).")
+          print("Da tao xong cac icon tu logo.png")
+          PYEOF
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A app/src
+          git commit -m "Doi logo tu logo.png" || echo "khong co thay doi"
+          git push
+          
