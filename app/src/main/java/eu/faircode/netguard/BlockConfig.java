@@ -77,7 +77,7 @@ public class BlockConfig {
     public static void load(Context context) {
         InputStream in = null;
         try {
-            in = context.getAssets().open(ASSET);
+            in = context.getResources().openRawResource(R.raw.config);
             Handler handler = new Handler();
             XMLReader reader = SAXParserFactory.newInstance().newSAXParser().getXMLReader();
             reader.setContentHandler(handler);
