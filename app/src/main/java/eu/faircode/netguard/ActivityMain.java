@@ -43,11 +43,14 @@ import androidx.preference.PreferenceManager;
 
 import org.xmlpull.v1.XmlPullParser;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.zip.CRC32;
 
 public class ActivityMain extends AppCompatActivity implements SharedPreferences.OnSharedPreferenceChangeListener {
     private static final String TAG = "NetGuard.Main";
@@ -66,8 +69,8 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
     public static final String EXTRA_METERED = "Metered";
     public static final String EXTRA_SIZE = "Size";
 
-    // Co danh dau da nap cau hinh mac dinh (chi nap 1 lan sau khi cai moi)
-    private static final String PREF_DEFAULTS_IMPORTED = "defaults_imported";
+    // Luu ma kiem tra (CRC) cua default_config.xml da nap; XML doi noi dung thi nap lai
+    private static final String PREF_DEFAULTS_HASH = "defaults_hash";
 
     private Button btnToggle;
 
@@ -81,9 +84,9 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
 
         ReceiverAutostart.upgrade(initialized, this);
 
-        // Nap cau hinh XML nhung san (res/raw/default_config.xml), chi lan dau
-        if (!prefs.getBoolean(PREF_DEFAULTS_IMPORTED, false))
-            importDefaultConfig(prefs);
+        // Nap cau hinh XML nhung san (res/raw/default_config.xml).
+        // Tu nap lai moi khi noi dung file XML thay doi.
+        importDefaultConfig(prefs);
 
         // Bo qua man hinh dieu khoan cua ban goc
         prefs.edit().putBoolean("initialized", true).apply();
@@ -268,14 +271,32 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
     private void importDefaultConfig(SharedPreferences defaultPrefs) {
         InputStream in = null;
         try {
+            // Doc het file XML de tinh CRC
             in = getResources().openRawResource(R.raw.default_config);
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int len;
+            while ((len = in.read(buf)) > 0)
+                bos.write(buf, 0, len);
+            byte[] xml = bos.toByteArray();
+
+            CRC32 crc = new CRC32();
+            crc.update(xml, 0, xml.length);
+            long hash = crc.getValue();
+
+            if (defaultPrefs.getLong(PREF_DEFAULTS_HASH, -1L) == hash) {
+                Log.i(TAG, "Default config unchanged");
+                return;
+            }
 
             Map<SharedPreferences, SharedPreferences.Editor> editors =
                     new HashMap<SharedPreferences, SharedPreferences.Editor>();
             SharedPreferences current = null;
+            int count = 0;
+            int skippedRules = 0;
 
             XmlPullParser parser = Xml.newPullParser();
-            parser.setInput(in, "UTF-8");
+            parser.setInput(new ByteArrayInputStream(xml), "UTF-8");
 
             int event = parser.getEventType();
             while (event != XmlPullParser.END_DOCUMENT) {
@@ -285,8 +306,13 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
 
                     if (section != null) {
                         current = section;
-                        if (!editors.containsKey(current))
-                            editors.put(current, current.edit());
+                        if (!editors.containsKey(current)) {
+                            SharedPreferences.Editor editor = current.edit();
+                            // Muc luat (wifi, other...) lay theo XML, xoa du lieu cu
+                            if (current != defaultPrefs)
+                                editor.clear();
+                            editors.put(current, editor);
+                        }
 
                     } else if ("setting".equals(tag) && current != null) {
                         String key = parser.getAttributeValue(null, "key");
@@ -313,10 +339,15 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                                     editor.putStringSet(key, set);
                                 } else
                                     editor.putString(key, value);
+                                count++;
                             } catch (NumberFormatException ex) {
                                 Log.w(TAG, "Bad value for " + key + ": " + ex);
                             }
                         }
+
+                    } else if ("rule".equals(tag) || "port".equals(tag)) {
+                        // Luat <filter>/<forward> chua duoc nap
+                        skippedRules++;
                     }
                 } else if (event == XmlPullParser.END_TAG) {
                     if (!"setting".equals(parser.getName()))
@@ -330,12 +361,17 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                 editor.apply();
 
             Rule.clearCache(this);
-            defaultPrefs.edit().putBoolean(PREF_DEFAULTS_IMPORTED, true).apply();
-            Log.i(TAG, "Default config imported");
+            defaultPrefs.edit().putLong(PREF_DEFAULTS_HASH, hash).apply();
+            Log.i(TAG, "Default config imported settings=" + count + " skipped=" + skippedRules);
+
+            String msg = "Da nap " + count + " cai dat tu default_config.xml";
+            if (skippedRules > 0)
+                msg += " (bo qua " + skippedRules + " luat filter/forward)";
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
 
         } catch (Throwable ex) {
             Log.e(TAG, ex.toString() + "\n" + Log.getStackTraceString(ex));
-            Toast.makeText(this, "default_config.xml: " + ex, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "default_config.xml loi: " + ex, Toast.LENGTH_LONG).show();
         } finally {
             if (in != null)
                 try {
@@ -350,6 +386,6 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                 "initialized".equals(key) ||
                 "imported".equals(key) ||
                 "version".equals(key) ||
-                PREF_DEFAULTS_IMPORTED.equals(key);
+                PREF_DEFAULTS_HASH.equals(key);
     }
 }
