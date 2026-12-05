@@ -912,6 +912,24 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
+    public java.util.List<String> getQNames(String ip) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (ip == null)
+            return names;
+        lock.readLock().lock();
+        try {
+            SQLiteDatabase db = this.getReadableDatabase();
+            // There is a segmented index on resource
+            try (Cursor cursor = db.rawQuery("SELECT DISTINCT qname FROM dns WHERE resource = ?", new String[]{ip})) {
+                while (cursor.moveToNext())
+                    names.add(cursor.getString(0));
+            }
+        } finally {
+            lock.readLock().unlock();
+        }
+        return names;
+    }
+
     public Cursor getAlternateQNames(String qname) {
         lock.readLock().lock();
         try {
