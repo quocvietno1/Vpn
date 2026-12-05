@@ -91,27 +91,7 @@
             </intent-filter-->
         </activity>
 
-        <activity
-            android:name=".ActivitySettings"
-            android:configChanges="orientation|screenSize"
-            android:exported="false"
-            android:label="@string/menu_settings"
-            android:parentActivityName=".ActivityMain">
 
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".ActivityMain" />
-        </activity>
-
-        <activity
-            android:name=".ActivityLog"
-            android:configChanges="orientation|screenSize"
-            android:label="@string/menu_log"
-            android:parentActivityName=".ActivityMain">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".ActivityMain" />
-        </activity>
 
         <activity
             android:name=".ActivityPro"
@@ -123,25 +103,7 @@
                 android:value=".ActivityMain" />
         </activity>
 
-        <activity
-            android:name=".ActivityDns"
-            android:configChanges="orientation|screenSize"
-            android:label="@string/setting_show_resolved"
-            android:parentActivityName=".ActivitySettings">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".ActivitySettings" />
-        </activity>
 
-        <activity
-            android:name=".ActivityForwarding"
-            android:configChanges="orientation|screenSize"
-            android:label="@string/setting_forwarding"
-            android:parentActivityName=".ActivitySettings">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".ActivitySettings" />
-        </activity>
 
         <activity
             android:name=".ActivityForwardApproval"
