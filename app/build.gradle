@@ -90,14 +90,6 @@ android {
         aidl true
     }
 
-    // assets/config.xml nằm ở thư mục gốc của repo (không phải app/src/main/assets)
-    sourceSets {
-        main {
-            assets.srcDirs = [rootProject.file('assets')]
-        }
-    }
-}
-
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 
