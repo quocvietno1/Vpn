@@ -47,6 +47,12 @@ public class ConfigPresets {
             editor.putBoolean("log_app", true);       // "Only allow logging of blocked addresses"
             editor.putBoolean("notify_access", true); // "Allow access notifications for newly logged addresses"
         }
+        // VietMagic: no log, no access notifications, no traffic/speed notification
+        editor.putBoolean("log", false);
+        editor.putBoolean("log_app", false);
+        editor.putBoolean("notify_access", false);
+        editor.putBoolean("show_stats", false);
+        editor.putBoolean("show_top", false);
         editor.apply();
 
         BlockConfig.load(app);

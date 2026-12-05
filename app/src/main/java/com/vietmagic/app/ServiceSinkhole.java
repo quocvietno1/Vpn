@@ -3056,13 +3056,8 @@ public class ServiceSinkhole extends VpnService implements SharedPreferences.OnS
                 .setContentIntent(pi)
                 .setColor(tv.data)
                 .setOngoing(true)
-                .setAutoCancel(false);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-            builder.setContentTitle(getString(R.string.msg_started));
-        else
-            builder.setContentTitle(getString(R.string.app_name))
-                    .setContentText(getString(R.string.msg_started));
+                .setAutoCancel(false)
+                .setContentTitle(getString(R.string.msg_bypass, getString(R.string.app_name)));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP)
             builder.setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -3071,35 +3066,13 @@ public class ServiceSinkhole extends VpnService implements SharedPreferences.OnS
 
         if (allowed >= 0)
             last_allowed = allowed;
-        else
-            allowed = last_allowed;
         if (blocked >= 0)
             last_blocked = blocked;
-        else
-            blocked = last_blocked;
         if (hosts >= 0)
             last_hosts = hosts;
-        else
-            hosts = last_hosts;
 
-        if (allowed >= 0 || blocked >= 0 || hosts >= 0) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                if (Util.isPlayStoreInstall(this))
-                    builder.setContentText(getString(R.string.msg_packages, allowed, blocked));
-                else
-                    builder.setContentText(getString(R.string.msg_hosts, allowed, blocked, hosts));
-                return builder.build();
-            } else {
-                NotificationCompat.BigTextStyle notification = new NotificationCompat.BigTextStyle(builder);
-                notification.bigText(getString(R.string.msg_started));
-                if (Util.isPlayStoreInstall(this))
-                    notification.setSummaryText(getString(R.string.msg_packages, allowed, blocked));
-                else
-                    notification.setSummaryText(getString(R.string.msg_hosts, allowed, blocked, hosts));
-                return notification.build();
-            }
-        } else
-            return builder.build();
+        // No allowed/blocked counters, no log: only the single status line
+        return builder.build();
     }
 
     private void updateEnforcingNotification(int allowed, int total) {
