@@ -2014,6 +2014,9 @@ public class ServiceSinkhole extends VpnService implements SharedPreferences.OnS
 
     // Called from native code
     private boolean isDomainBlocked(String name) {
+        if (BlockConfig.isEnabled())
+            return BlockConfig.isDomainBlockedDns(name); // only what config.xml lists
+
         lock.readLock().lock();
         boolean blocked = (mapHostsBlocked.containsKey(name) && mapHostsBlocked.get(name));
         lock.readLock().unlock();

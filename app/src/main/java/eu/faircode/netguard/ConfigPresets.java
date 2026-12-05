@@ -40,6 +40,8 @@ public class ConfigPresets {
         editor.putBoolean("whitelist_wifi", false);   // default: allow
         editor.putBoolean("whitelist_other", false);  // default: allow
         editor.putBoolean("lockdown", false);
+        editor.putBoolean("use_hosts", false);        // no extra hosts-file blocking
+        editor.putBoolean("malware", false);          // no extra malware blocking
         if (Util.canFilter(app)) {
             editor.putBoolean("filter", true);        // "Allow filtering to log allowed addresses"
             editor.putBoolean("log_app", true);       // "Only allow logging of blocked addresses"

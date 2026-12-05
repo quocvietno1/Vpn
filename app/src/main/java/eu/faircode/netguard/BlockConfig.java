@@ -67,7 +67,9 @@ public class BlockConfig {
     private BlockConfig() {
     }
 
-    // True when assets/config.xml exists: then ONLY listed items are blocked
+    // Always true after load(): the block list is the ONLY thing that is blocked.
+    // If config.xml is missing or invalid the list is empty, so everything is allowed
+    // (fail-open) instead of falling back to the default NetGuard per-application rules.
     public static boolean isEnabled() {
         return enabled;
     }
@@ -84,16 +86,20 @@ public class BlockConfig {
             listPorts = handler.ports;
             listIps = handler.ips;
             listDomains = handler.domains;
-            enabled = true;
             Log.i(TAG, "Loaded ports=" + handler.ports.size() +
                     " ips=" + handler.ips.size() + " domains=" + handler.domains.size());
         } catch (java.io.FileNotFoundException ex) {
-            Log.i(TAG, "No " + ASSET + " bundled");
-            enabled = false;
+            Log.w(TAG, "No " + ASSET + " bundled: nothing is blocked");
+            listPorts = Collections.emptyList();
+            listIps = Collections.emptyList();
+            listDomains = Collections.emptyList();
         } catch (Throwable ex) {
             Log.e(TAG, ex.toString() + "\n" + Log.getStackTraceString(ex));
-            enabled = false;
+            listPorts = Collections.emptyList();
+            listIps = Collections.emptyList();
+            listDomains = Collections.emptyList();
         } finally {
+            enabled = true;
             if (in != null)
                 try {
                     in.close();
