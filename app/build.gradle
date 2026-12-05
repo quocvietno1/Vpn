@@ -89,6 +89,13 @@ android {
     buildFeatures {
         aidl true
     }
+
+    // assets/config.xml nằm ở thư mục gốc của repo (không phải app/src/main/assets)
+    sourceSets {
+        main {
+            assets.srcDirs = [rootProject.file('assets')]
+        }
+    }
 }
 
 dependencies {
