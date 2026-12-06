@@ -2,10 +2,10 @@
 <resources>
     <!-- https://www.materialpalette.com/teal/deep-orange -->
 
-    <color name="colorTealPrimary">#009688</color>
-    <color name="colorTealPrimaryDark">#00796B</color>
+    <color name="colorTealPrimary">#20232A</color>
+    <color name="colorTealPrimaryDark">#20232A</color>
     <color name="colorTealAccent">#FF5722</color>
-    <color name="colorTealOn">#009688</color>
+    <color name="colorTealOn">#20232A</color>
     <color name="colorTealOff">#FF5722</color>
 
     <color name="colorBluePrimary">#2196F3</color>
