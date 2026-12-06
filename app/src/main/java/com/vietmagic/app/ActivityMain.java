@@ -26,6 +26,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.net.VpnService;
 import android.os.Build;
@@ -34,6 +35,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -109,8 +111,10 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         setContentView(R.layout.main);
 
         int vmBg = ContextCompat.getColor(this, R.color.vm_bg);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         getWindow().setStatusBarColor(vmBg);
         getWindow().setNavigationBarColor(vmBg);
+        getWindow().setBackgroundDrawable(new ColorDrawable(vmBg));
 
         if (getSupportActionBar() != null)
             getSupportActionBar().hide();

@@ -9,10 +9,14 @@
 
     <style name="BaseThemeDark" parent="Theme.AppCompat.Light.DarkActionBar">
         <item name="android:windowDisablePreview">true</item>
+        <item name="android:statusBarColor">@color/vm_bg</item>
+        <item name="android:navigationBarColor">@color/vm_bg</item>
     </style>
 
     <style name="BaseThemeLight" parent="Theme.AppCompat">
         <item name="android:windowDisablePreview">true</item>
+        <item name="android:statusBarColor">@color/vm_bg</item>
+        <item name="android:navigationBarColor">@color/vm_bg</item>
     </style>
 
     <style name="AppThemeTeal" parent="BaseThemeDark">

@@ -4,7 +4,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/vm_bg"
-    android:gravity="center"
     android:orientation="vertical"
     android:padding="32dp"
     tools:context=".ActivityMain">
@@ -13,6 +12,8 @@
         android:id="@+id/txtAppName"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp"
         android:text="@string/home_title"
         android:textColor="@color/vm_text"
         android:textSize="32sp"
@@ -22,170 +23,178 @@
         android:id="@+id/imgLogo"
         android:layout_width="96dp"
         android:layout_height="96dp"
+        android:layout_gravity="center_horizontal"
         android:layout_marginTop="12dp"
         android:contentDescription="@string/home_title"
         android:src="@mipmap/ic_launcher" />
 
     <LinearLayout
-        android:id="@+id/layoutLogin"
+        android:id="@+id/layoutCenter"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:gravity="center"
         android:orientation="vertical">
 
         <LinearLayout
-            android:id="@+id/layoutLoginCard"
+            android:id="@+id/layoutLogin"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_login_card"
-            android:orientation="vertical"
-            android:padding="24dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:text="@string/login_title"
-                android:textColor="@color/vm_text"
-                android:textSize="24sp"
-                android:textStyle="bold" />
+            android:gravity="center"
+            android:orientation="vertical">
 
             <LinearLayout
+                android:id="@+id/layoutLoginCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:background="@drawable/bg_login_card"
+                android:orientation="vertical"
+                android:padding="24dp">
 
-                <EditText
-                    android:id="@+id/editKey"
-                    android:layout_width="0dp"
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/vm_on"
-                    android:hint="@string/login_hint"
-                    android:inputType="textCapCharacters"
-                    android:maxLines="1"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/login_title"
                     android:textColor="@color/vm_text"
-                    android:textColorHint="@color/vm_text_disabled"
-                    android:textSize="16sp" />
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/editKey"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/vm_on"
+                        android:hint="@string/login_hint"
+                        android:inputType="textCapCharacters"
+                        android:maxLines="1"
+                        android:textColor="@color/vm_text"
+                        android:textColorHint="@color/vm_text_disabled"
+                        android:textSize="16sp" />
+
+                    <Button
+                        android:id="@+id/btnPaste"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/btn_small"
+                        android:elevation="0dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:stateListAnimator="@null"
+                        android:text="@string/login_paste"
+                        android:textAllCaps="false"
+                        android:textColor="@color/vm_on"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/txtLoginError"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textColor="@color/vm_off"
+                    android:textSize="14sp"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    tools:text="Key khong hop le" />
+
+                <CheckBox
+                    android:id="@+id/chkSaveKey"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:buttonTint="@color/vm_on"
+                    android:checked="true"
+                    android:text="@string/login_save_key"
+                    android:textColor="@color/vm_text"
+                    android:textSize="14sp" />
 
                 <Button
-                    android:id="@+id/btnPaste"
+                    android:id="@+id/btnLogin"
                     android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/btn_small"
+                    android:layout_height="52dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/btn_login"
                     android:elevation="0dp"
-                    android:minWidth="0dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
+                    android:minWidth="180dp"
+                    android:paddingStart="40dp"
+                    android:paddingEnd="40dp"
                     android:stateListAnimator="@null"
-                    android:text="@string/login_paste"
+                    android:text="@string/login_button"
                     android:textAllCaps="false"
-                    android:textColor="@color/vm_on"
-                    android:textSize="14sp" />
+                    android:textColor="@color/vm_btn_text"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/txtLoginError"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:textColor="@color/vm_off"
-                android:textSize="14sp"
-                android:visibility="gone"
-                tools:visibility="visible"
-                tools:text="Key khong hop le" />
-
-            <CheckBox
-                android:id="@+id/chkSaveKey"
+            <Button
+                android:id="@+id/btnGetKey"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
                 android:layout_marginTop="12dp"
-                android:buttonTint="@color/vm_on"
-                android:checked="true"
-                android:text="@string/login_save_key"
-                android:textColor="@color/vm_text"
+                android:background="@drawable/btn_small"
+                android:elevation="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:stateListAnimator="@null"
+                android:text="@string/login_get_key"
+                android:textAllCaps="false"
+                android:textColor="@color/vm_on"
                 android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutMain"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone">
 
             <Button
-                android:id="@+id/btnLogin"
+                android:id="@+id/btnVpnOn"
                 android:layout_width="wrap_content"
-                android:layout_height="52dp"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/btn_login"
+                android:layout_height="64dp"
+                android:background="@drawable/btn_vpn_on"
                 android:elevation="0dp"
-                android:minWidth="180dp"
+                android:minWidth="220dp"
                 android:paddingStart="40dp"
                 android:paddingEnd="40dp"
                 android:stateListAnimator="@null"
-                android:text="@string/login_button"
+                android:text="@string/btn_vpn_on"
                 android:textAllCaps="false"
                 android:textColor="@color/vm_btn_text"
-                android:textSize="16sp"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnVpnOff"
+                android:layout_width="wrap_content"
+                android:layout_height="64dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/btn_vpn_off"
+                android:elevation="0dp"
+                android:minWidth="220dp"
+                android:paddingStart="40dp"
+                android:paddingEnd="40dp"
+                android:stateListAnimator="@null"
+                android:text="@string/btn_vpn_off"
+                android:textAllCaps="false"
+                android:textColor="@color/vm_btn_text"
+                android:textSize="18sp"
                 android:textStyle="bold" />
         </LinearLayout>
-
-        <Button
-            android:id="@+id/btnGetKey"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/btn_small"
-            android:elevation="0dp"
-            android:minWidth="0dp"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:stateListAnimator="@null"
-            android:text="@string/login_get_key"
-            android:textAllCaps="false"
-            android:textColor="@color/vm_on"
-            android:textSize="14sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/layoutMain"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <Button
-            android:id="@+id/btnVpnOn"
-            android:layout_width="wrap_content"
-            android:layout_height="64dp"
-            android:background="@drawable/btn_vpn_on"
-            android:elevation="0dp"
-            android:minWidth="220dp"
-            android:paddingStart="40dp"
-            android:paddingEnd="40dp"
-            android:stateListAnimator="@null"
-            android:text="@string/btn_vpn_on"
-            android:textAllCaps="false"
-            android:textColor="@color/vm_btn_text"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnVpnOff"
-            android:layout_width="wrap_content"
-            android:layout_height="64dp"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/btn_vpn_off"
-            android:elevation="0dp"
-            android:minWidth="220dp"
-            android:paddingStart="40dp"
-            android:paddingEnd="40dp"
-            android:stateListAnimator="@null"
-            android:text="@string/btn_vpn_off"
-            android:textAllCaps="false"
-            android:textColor="@color/vm_btn_text"
-            android:textSize="18sp"
-            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
