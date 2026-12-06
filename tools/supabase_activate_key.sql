@@ -33,20 +33,19 @@ begin
     end if;
 
     -- Key chi dung duoc cho dung loai app da tao ra no:
-    --   p_app = 'vpn'   -> key cua muc VPN
-    --   p_app = 'files' -> key cua muc file (app kia)
-    -- Key '*' dung cho moi app.
-    if coalesce(k.item_name, '') <> '*' then
-        if p_app = 'vpn' then
-            if not exists (select 1 from public.items i
-                            where i.name = k.item_name and i.file_role = 'vpn') then
-                return jsonb_build_object('status', 'wrong_app', 'item_name', k.item_name);
-            end if;
-        else
-            if not exists (select 1 from public.items i
-                            where i.name = k.item_name and i.file_role in ('main', 'original')) then
-                return jsonb_build_object('status', 'wrong_app', 'item_name', k.item_name);
-            end if;
+    --   p_app = 'vpn'   -> chi key cua muc VPN (key '*' KHONG dung duoc)
+    --   p_app = 'files' -> key cua muc file; key '*' dung cho tat ca tru VPN
+    if p_app = 'vpn' then
+        if coalesce(k.item_name, '') = '*' or
+           not exists (select 1 from public.items i
+                        where i.name = k.item_name and i.file_role = 'vpn') then
+            return jsonb_build_object('status', 'wrong_app', 'item_name', k.item_name);
+        end if;
+    else
+        if coalesce(k.item_name, '') <> '*' and
+           not exists (select 1 from public.items i
+                        where i.name = k.item_name and i.file_role in ('main', 'original')) then
+            return jsonb_build_object('status', 'wrong_app', 'item_name', k.item_name);
         end if;
     end if;
 
