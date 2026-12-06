@@ -92,6 +92,10 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         super.onCreate(savedInstanceState);
         setContentView(R.layout.main);
 
+        int vmBg = ContextCompat.getColor(this, R.color.vm_bg);
+        getWindow().setStatusBarColor(vmBg);
+        getWindow().setNavigationBarColor(vmBg);
+
         if (getSupportActionBar() != null)
             getSupportActionBar().hide();
 

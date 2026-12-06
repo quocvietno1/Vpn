@@ -3,23 +3,36 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/vm_bg"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="24dp"
+    android:padding="32dp"
     tools:context=".ActivityMain">
 
     <Button
         android:id="@+id/btnVpnOn"
         android:layout_width="match_parent"
-        android:layout_height="72dp"
+        android:layout_height="76dp"
+        android:background="@drawable/btn_vpn_on"
+        android:elevation="0dp"
+        android:stateListAnimator="@null"
         android:text="@string/btn_vpn_on"
-        android:textSize="20sp" />
+        android:textAllCaps="false"
+        android:textColor="@color/vm_btn_text"
+        android:textSize="20sp"
+        android:textStyle="bold" />
 
     <Button
         android:id="@+id/btnVpnOff"
         android:layout_width="match_parent"
-        android:layout_height="72dp"
-        android:layout_marginTop="16dp"
+        android:layout_height="76dp"
+        android:layout_marginTop="20dp"
+        android:background="@drawable/btn_vpn_off"
+        android:elevation="0dp"
+        android:stateListAnimator="@null"
         android:text="@string/btn_vpn_off"
-        android:textSize="20sp" />
+        android:textAllCaps="false"
+        android:textColor="@color/vm_btn_text"
+        android:textSize="20sp"
+        android:textStyle="bold" />
 </LinearLayout>

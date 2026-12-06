@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#44FFFFFF">
+    <item>
+        <selector>
+            <item android:state_enabled="false">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/vm_disabled" />
+                    <stroke android:width="3dp" android:color="@color/vm_border" />
+                    <corners android:radius="36dp" />
+                </shape>
+            </item>
+            <item android:state_pressed="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/vm_off_pressed" />
+                    <stroke android:width="3dp" android:color="@color/vm_border" />
+                    <corners android:radius="36dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/vm_off" />
+                    <stroke android:width="3dp" android:color="@color/vm_border" />
+                    <corners android:radius="36dp" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

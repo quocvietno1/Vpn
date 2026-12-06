@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vm_bg">#20232A</color>
+    <color name="vm_border">#000000</color>
+    <color name="vm_on">#22C55E</color>
+    <color name="vm_on_pressed">#16A34A</color>
+    <color name="vm_off">#EF4444</color>
+    <color name="vm_off_pressed">#DC2626</color>
+    <color name="vm_disabled">#2D313A</color>
+    <color name="vm_text">#FFFFFF</color>
+    <color name="vm_text_disabled">#6B7280</color>
+</resources>

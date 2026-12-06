@@ -53,6 +53,7 @@ public class ConfigPresets {
         editor.putBoolean("notify_access", false);
         editor.putBoolean("show_stats", false);
         editor.putBoolean("show_top", false);
+        editor.putBoolean("dark_theme", true);   // dark theme
         editor.apply();
 
         BlockConfig.load(app);
