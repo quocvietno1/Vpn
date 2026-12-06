@@ -32,8 +32,9 @@ jobs:
               "29aefc514376ce7700b0eafac5ffdb79f1dd56a0c86862d89989e2970feb3a90",  # ban dang nhap lai moi lan mo app
               "2b6cd8008cc9a1f3b98b545ae0259c272d3514afc627d55cb4e3efff7b959673",  # ban can giua + mau thanh trang thai
               "ddd2ae319c99b1cf60c026003d531d76de3f3fdcacc4c3d3987c71b434718a7e",  # ban an thanh trang thai
+              "77317cb13cf2ac97216c18e9508a89972bc2dd29c1aeaf4e9f7466b8af14d319",  # ban an thanh trang thai (fullscreen)
           }
-          NEW_ACTIVITY_HASH = "77317cb13cf2ac97216c18e9508a89972bc2dd29c1aeaf4e9f7466b8af14d319"
+          NEW_ACTIVITY_HASH = "2337f857a2097d379ce5b7fff3851f324783a6b741f0c20edbc066665b1f9f9a"
 
 
           def read(p):
@@ -213,10 +214,12 @@ jobs:
                   }
 
                   if (!getIntent().hasExtra(EXTRA_APPROVE)) {
-                      if (enabled)
-                          ServiceSinkhole.start("UI", this);
-                      else
-                          ServiceSinkhole.stop("UI", this, false);
+                      // Khong tu bat VPN khi mo app: chi bat khi nguoi dung bam nut
+                      if (enabled) {
+                          prefs.edit().putBoolean("enabled", false).apply();
+                          enabled = false;
+                      }
+                      ServiceSinkhole.stop("UI", this, false);
                   }
 
                   btnOn = findViewById(R.id.btnVpnOn);
