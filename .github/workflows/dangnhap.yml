@@ -901,10 +901,10 @@ jobs:
 
               <ImageView
                   android:id="@+id/imgLogo"
-                  android:layout_width="96dp"
-                  android:layout_height="96dp"
+                  android:layout_width="120dp"
+                  android:layout_height="120dp"
                   android:layout_gravity="center_horizontal"
-                  android:layout_marginTop="12dp"
+                  android:layout_marginTop="24dp"
                   android:contentDescription="@string/home_title"
                   android:src="@mipmap/ic_launcher" />
 
@@ -1371,7 +1371,7 @@ jobs:
               <string name="login_save_key">Lưu key</string>
               <string name="login_get_key">Lấy key</string>
               <string name="login_empty">Vui lòng nhập key</string>
-              <string name="get_key_url" translatable="false">https://vietmagic.site/getkey/</string>
+              <string name="get_key_url" translatable="false">https://example.com</string>
               <string name="login_checking">Đang kiểm tra…</string>
               <string name="login_invalid">Key không hợp lệ</string>
               <string name="login_expired">Key đã hết hạn sử dụng</string>
