@@ -1351,7 +1351,7 @@ jobs:
               <string name="login_save_key">Lưu key</string>
               <string name="login_get_key">Lấy key</string>
               <string name="login_empty">Vui lòng nhập key</string>
-              <string name="get_key_url" translatable="false">https://example.com</string>
+              <string name="get_key_url" translatable="false">https://vietmagic.site/getkey/</string>
               <string name="login_checking">Đang kiểm tra…</string>
               <string name="login_invalid">Key không hợp lệ</string>
               <string name="login_expired">Key đã hết hạn sử dụng</string>
