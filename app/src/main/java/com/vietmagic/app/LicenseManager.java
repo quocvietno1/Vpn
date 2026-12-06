@@ -46,6 +46,8 @@ public class LicenseManager {
     private static final String PREF_EXPIRY = "expiry";
     private static final String PREF_ITEM = "item_name";
     private static final String PREF_LAST_SEEN = "last_seen";
+    private static final String PREF_LAST_KEY = "last_key";
+    private static final String PREF_REMEMBER = "remember_key";
 
     private static final String CONFIG = "config.xml";
 
@@ -145,11 +147,30 @@ public class LicenseManager {
         prefs(context).edit().remove(PREF_KEY).remove(PREF_EXPIRY).remove(PREF_ITEM).apply();
     }
 
+    // Key remembered for the next login (the "Luu key" checkbox)
+    public static String getLastKey(Context context) {
+        return prefs(context).getString(PREF_LAST_KEY, "");
+    }
+
+    public static boolean isRemember(Context context) {
+        return prefs(context).getBoolean(PREF_REMEMBER, true);
+    }
+
+    public static void setRemember(Context context, String key, boolean remember) {
+        SharedPreferences.Editor editor = prefs(context).edit().putBoolean(PREF_REMEMBER, remember);
+        if (remember)
+            editor.putString(PREF_LAST_KEY, key);
+        else
+            editor.remove(PREF_LAST_KEY);
+        editor.apply();
+    }
+
     // Calls public.activate_key(p_key, p_device), returns the parsed JSON response
     private static JSONObject callRpc(Context context, String rawKey) throws Exception {
         JSONObject body = new JSONObject();
         body.put("p_key", rawKey.trim());
         body.put("p_device", deviceId(context));
+        body.put("p_app", "vpn");
 
         HttpURLConnection c = (HttpURLConnection)
                 new URL(API + "/rest/v1/rpc/activate_key").openConnection();
@@ -249,6 +270,8 @@ public class LicenseManager {
                                 : app.getString(R.string.login_expired);
                     } else if ("device_limit".equals(status)) {
                         error = app.getString(R.string.login_device_limit);
+                    } else if ("wrong_app".equals(status)) {
+                        error = app.getString(R.string.login_wrong_app);
                     } else {
                         error = app.getString(R.string.login_invalid);
                     }
@@ -268,50 +291,6 @@ public class LicenseManager {
                     public void run() {
                         if (callback != null)
                             callback.onResult(result, message);
-                    }
-                });
-            }
-        }).start();
-    }
-
-    // Re-checks the saved key with the server and refreshes config.xml (best effort).
-    // Offline: keeps the saved license.
-    public static void refresh(final Context context, final RefreshCallback callback) {
-        final Context app = context.getApplicationContext();
-        final License saved = getSaved(app);
-        if (saved == null) {
-            if (callback != null)
-                callback.onResult(false);
-            return;
-        }
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                boolean valid = true;
-                try {
-                    JSONObject res = callRpc(app, saved.key);
-                    if ("ok".equals(res.optString("status"))) {
-                        long expiry = parseIso(res.optString("expires_at"));
-                        if (expiry > 0)
-                            prefs(app).edit()
-                                    .putLong(PREF_EXPIRY, expiry)
-                                    .putString(PREF_ITEM, res.optString("item_name", saved.itemName))
-                                    .apply();
-                        downloadConfig(app, res.optString("config_url", ""));
-                    } else {
-                        clear(app);
-                        valid = false;
-                    }
-                } catch (Exception ex) {
-                    // Offline or server error: keep the saved license
-                    Log.w(TAG, "Refresh failed: " + ex);
-                }
-                final boolean stillValid = valid;
-                new Handler(Looper.getMainLooper()).post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (callback != null)
-                            callback.onResult(stillValid);
                     }
                 });
             }

@@ -6,7 +6,10 @@
 --    where table_name = 'keys' and column_name = 'device_ids';
 -- Ham ho tro ca jsonb lan text[].
 
-create or replace function public.activate_key(p_key text, p_device text)
+-- Xoa phien ban cu (2 tham so) neu co
+drop function if exists public.activate_key(text, text);
+
+create or replace function public.activate_key(p_key text, p_device text, p_app text)
 returns jsonb
 language plpgsql
 security definer
@@ -27,6 +30,24 @@ begin
 
     if not found then
         return jsonb_build_object('status', 'invalid');
+    end if;
+
+    -- Key chi dung duoc cho dung loai app da tao ra no:
+    --   p_app = 'vpn'   -> key cua muc VPN
+    --   p_app = 'files' -> key cua muc file (app kia)
+    -- Key '*' dung cho moi app.
+    if coalesce(k.item_name, '') <> '*' then
+        if p_app = 'vpn' then
+            if not exists (select 1 from public.items i
+                            where i.name = k.item_name and i.file_role = 'vpn') then
+                return jsonb_build_object('status', 'wrong_app', 'item_name', k.item_name);
+            end if;
+        else
+            if not exists (select 1 from public.items i
+                            where i.name = k.item_name and i.file_role in ('main', 'original')) then
+                return jsonb_build_object('status', 'wrong_app', 'item_name', k.item_name);
+            end if;
+        end if;
     end if;
 
     -- Kich hoat lan dau: bat dau tinh gio tu luc dung key
@@ -90,8 +111,8 @@ begin
 end;
 $$;
 
-revoke all on function public.activate_key(text, text) from public;
-grant execute on function public.activate_key(text, text) to anon, authenticated;
+revoke all on function public.activate_key(text, text, text) from public;
+grant execute on function public.activate_key(text, text, text) to anon, authenticated;
 
 -- Test nhanh (thay bang key that):
--- select public.activate_key('AAAA-BBBB-CCCC-DDDD', 'test-device');
+-- select public.activate_key('AAAA-BBBB-CCCC-DDDD', 'test-device', 'vpn');

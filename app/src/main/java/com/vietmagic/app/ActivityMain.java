@@ -21,6 +21,7 @@ package com.vietmagic.app;
 
 import android.Manifest;
 import android.app.AlertDialog;
+import android.content.ClipboardManager;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -35,6 +36,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -59,6 +61,9 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
     private EditText editKey;
     private TextView txtLoginError;
     private Button btnLogin;
+    private CheckBox chkSaveKey;
+    private boolean loggedIn = false;
+    private boolean waitingForVpn = false;
 
     private static final int REQUEST_VPN = 1;
     private static final int REQUEST_INVITE = 2;
@@ -145,6 +150,9 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         editKey = findViewById(R.id.editKey);
         txtLoginError = findViewById(R.id.txtLoginError);
         btnLogin = findViewById(R.id.btnLogin);
+        chkSaveKey = findViewById(R.id.chkSaveKey);
+        Button btnPaste = findViewById(R.id.btnPaste);
+        Button btnGetKey = findViewById(R.id.btnGetKey);
 
         btnOn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -168,10 +176,37 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                 }
             });
 
+        if (btnPaste != null)
+            btnPaste.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    pasteKey();
+                }
+            });
+
+        if (btnGetKey != null)
+            btnGetKey.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    openGetKey();
+                }
+            });
+
+        // Prefill the last key (only when "Luu key" was checked)
+        if (chkSaveKey != null) {
+            boolean remember = LicenseManager.isRemember(this);
+            chkSaveKey.setChecked(remember);
+            if (remember && editKey != null) {
+                String lastKey = LicenseManager.getLastKey(this);
+                if (!TextUtils.isEmpty(lastKey))
+                    editKey.setText(lastKey);
+            }
+        }
+
         updateButtons(enabled);
-        updateLogin(license, false);
-        if (license != null)
-            refreshLicense();
+        // Always ask for the key when the app is opened
+        loggedIn = false;
+        updateLogin(null, false);
 
         prefs.registerOnSharedPreferenceChangeListener(this);
 
@@ -209,10 +244,21 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
         updateButtons(prefs.getBoolean("enabled", false));
 
-        // License may have expired while the app was in the background
-        LicenseManager.License license = LicenseManager.getSaved(this);
-        if (license == null)
+        // Ask for the key again after leaving the app
+        if (!loggedIn)
             updateLogin(null, false);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+
+        if (Build.VERSION.SDK_INT < MIN_SDK || Util.hasXposed(this))
+            return;
+
+        // Require the key again on the next open, except while the system VPN dialog is showing
+        if (!waitingForVpn)
+            loggedIn = false;
     }
 
     @Override
@@ -255,23 +301,12 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
             showLicenseInfo(license);
     }
 
-    // Re-check the key online and refresh config.xml; if the key was deleted or expired, show login again
-    private void refreshLicense() {
-        LicenseManager.refresh(this, new LicenseManager.RefreshCallback() {
-            @Override
-            public void onResult(boolean stillValid) {
-                if (!stillValid)
-                    updateLogin(null, false);
-            }
-        });
-    }
-
     private void login() {
         if (editKey == null || btnLogin == null)
             return;
         String raw = editKey.getText().toString().trim();
         if (TextUtils.isEmpty(raw)) {
-            showLoginError(getString(R.string.login_invalid));
+            showLoginError(getString(R.string.login_empty));
             return;
         }
 
@@ -291,6 +326,10 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                     return;
                 }
 
+                // Remember the key for the next login if "Luu key" is checked
+                if (chkSaveKey != null)
+                    LicenseManager.setRemember(ActivityMain.this, license.key, chkSaveKey.isChecked());
+
                 if (editKey != null) {
                     editKey.setText("");
                     InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
@@ -301,6 +340,29 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                 showLicenseInfo(license);
             }
         });
+    }
+
+    private void pasteKey() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null)
+                return;
+            CharSequence text = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+            if (!TextUtils.isEmpty(text) && editKey != null) {
+                editKey.setText(text.toString().trim());
+                editKey.setSelection(editKey.getText().length());
+            }
+        } catch (Throwable ex) {
+            Log.w(TAG, "Paste failed: " + ex);
+        }
+    }
+
+    private void openGetKey() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.get_key_url))));
+        } catch (Throwable ex) {
+            Toast.makeText(this, R.string.login_network, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showLoginError(String message) {
@@ -321,6 +383,7 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         // Hide the login screen and show the VPN buttons
+                        loggedIn = true;
                         updateLogin(license, false);
                     }
                 })
@@ -379,6 +442,7 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
             } else {
                 Log.i(TAG, "Start intent=" + prepare);
                 // System VPN permission dialog (com.android.vpndialogs.ConfirmDialog)
+                waitingForVpn = true;
                 startActivityForResult(prepare, REQUEST_VPN);
             }
         } catch (Throwable ex) {
@@ -394,6 +458,7 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         Util.logExtras(data);
 
         if (requestCode == REQUEST_VPN) {
+            waitingForVpn = false;
             // Handle VPN approval
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
             prefs.edit().putBoolean("enabled", resultCode == RESULT_OK).apply();

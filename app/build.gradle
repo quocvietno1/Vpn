@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.vietmagic.app"
-        versionName = "2.337"
+        versionName = "1.0.0"
         minSdkVersion 23
         targetSdkVersion 36
         versionCode = 2026080101

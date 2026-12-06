@@ -377,8 +377,15 @@ Your internet traffic is not being sent to a remote VPN server.</string>
     <string name="btn_vpn_off">Turn VPN off</string>
 
     <string name="login_title">Đăng nhập</string>
+    <string name="home_title">Việt Magic</string>
+    <string name="login_wrong_app">Key này không dùng cho app này</string>
     <string name="login_hint">Nhập key…</string>
     <string name="login_button">Đăng nhập</string>
+    <string name="login_paste">Dán</string>
+    <string name="login_save_key">Lưu key</string>
+    <string name="login_get_key">Lấy key</string>
+    <string name="login_empty">Vui lòng nhập key</string>
+    <string name="get_key_url" translatable="false">https://example.com</string>
     <string name="login_checking">Đang kiểm tra…</string>
     <string name="login_invalid">Key không hợp lệ</string>
     <string name="login_expired">Key đã hết hạn sử dụng</string>
