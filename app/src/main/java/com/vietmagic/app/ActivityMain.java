@@ -152,10 +152,12 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         }
 
         if (!getIntent().hasExtra(EXTRA_APPROVE)) {
-            if (enabled)
-                ServiceSinkhole.start("UI", this);
-            else
-                ServiceSinkhole.stop("UI", this, false);
+            // Khong tu bat VPN khi mo app: chi bat khi nguoi dung bam nut
+            if (enabled) {
+                prefs.edit().putBoolean("enabled", false).apply();
+                enabled = false;
+            }
+            ServiceSinkhole.stop("UI", this, false);
         }
 
         btnOn = findViewById(R.id.btnVpnOn);
