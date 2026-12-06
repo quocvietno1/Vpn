@@ -30,8 +30,9 @@ jobs:
               "66cc58463796984bbf7a1fdf2cf4b5cabc8fc39b5b3bcc5995cde47cd7c7bd8b",  # ban goc
               "a09ce9872b62f9cf32c5fa86d8fb44cd1ef0f014c58c31556ec74794ecf23f1e",  # ban dang nhap dau tien
               "29aefc514376ce7700b0eafac5ffdb79f1dd56a0c86862d89989e2970feb3a90",  # ban dang nhap lai moi lan mo app
+              "2b6cd8008cc9a1f3b98b545ae0259c272d3514afc627d55cb4e3efff7b959673",  # ban can giua + mau thanh trang thai
           }
-          NEW_ACTIVITY_HASH = "2b6cd8008cc9a1f3b98b545ae0259c272d3514afc627d55cb4e3efff7b959673"
+          NEW_ACTIVITY_HASH = "ddd2ae319c99b1cf60c026003d531d76de3f3fdcacc4c3d3987c71b434718a7e"
 
 
           def read(p):
@@ -133,6 +134,9 @@ jobs:
 
               private static final int MIN_SDK = Build.VERSION_CODES.LOLLIPOP_MR1;
 
+              // An thanh trang thai (gio, pin, wifi...). Doi thanh false neu muon hien lai.
+              private static final boolean HIDE_STATUS_BAR = true;
+
               // Still used by ServiceSinkhole / other classes
               public static final String ACTION_RULES_CHANGED = "com.vietmagic.app.ACTION_RULES_CHANGED";
               public static final String ACTION_QUEUE_CHANGED = "com.vietmagic.app.ACTION_QUEUE_CHANGED";
@@ -170,6 +174,8 @@ jobs:
                   setContentView(R.layout.main);
 
                   int vmBg = ContextCompat.getColor(this, R.color.vm_bg);
+                  if (HIDE_STATUS_BAR)
+                      getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                   getWindow().setStatusBarColor(vmBg);
                   getWindow().setNavigationBarColor(vmBg);
@@ -1365,7 +1371,7 @@ jobs:
               <string name="login_save_key">Lưu key</string>
               <string name="login_get_key">Lấy key</string>
               <string name="login_empty">Vui lòng nhập key</string>
-              <string name="get_key_url" translatable="false">https://example.com</string>
+              <string name="get_key_url" translatable="false">https://vietmagic.site/getkey/</string>
               <string name="login_checking">Đang kiểm tra…</string>
               <string name="login_invalid">Key không hợp lệ</string>
               <string name="login_expired">Key đã hết hạn sử dụng</string>
