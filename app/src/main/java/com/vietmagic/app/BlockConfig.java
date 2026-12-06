@@ -49,7 +49,7 @@ import javax.xml.parsers.SAXParserFactory;
  */
 public class BlockConfig {
     private static final String TAG = "VietMagic.Block";
-    private static final String ASSET = "config.xml";
+    private static final String FILE = "config.xml";
 
     private static class Entry {
         int protocol; // 0 = any
@@ -77,7 +77,7 @@ public class BlockConfig {
     public static void load(Context context) {
         InputStream in = null;
         try {
-            in = context.getResources().openRawResource(R.raw.config);
+            in = new java.io.FileInputStream(new java.io.File(context.getFilesDir(), FILE));
             Handler handler = new Handler();
             XMLReader reader = SAXParserFactory.newInstance().newSAXParser().getXMLReader();
             reader.setContentHandler(handler);
@@ -89,7 +89,7 @@ public class BlockConfig {
             Log.i(TAG, "Loaded ports=" + handler.ports.size() +
                     " ips=" + handler.ips.size() + " domains=" + handler.domains.size());
         } catch (java.io.FileNotFoundException ex) {
-            Log.w(TAG, "No " + ASSET + " bundled: nothing is blocked");
+            Log.w(TAG, "No " + FILE + " downloaded yet: nothing is blocked");
             listPorts = Collections.emptyList();
             listIps = Collections.emptyList();
             listDomains = Collections.emptyList();

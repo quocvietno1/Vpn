@@ -9,30 +9,93 @@
     android:padding="32dp"
     tools:context=".ActivityMain">
 
-    <Button
-        android:id="@+id/btnVpnOn"
+    <LinearLayout
+        android:id="@+id/layoutLogin"
         android:layout_width="match_parent"
-        android:layout_height="76dp"
-        android:background="@drawable/btn_vpn_on"
-        android:elevation="0dp"
-        android:stateListAnimator="@null"
-        android:text="@string/btn_vpn_on"
-        android:textAllCaps="false"
-        android:textColor="@color/vm_btn_text"
-        android:textSize="20sp"
-        android:textStyle="bold" />
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical">
 
-    <Button
-        android:id="@+id/btnVpnOff"
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/login_title"
+            android:textColor="@color/vm_text"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/editKey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:backgroundTint="@color/vm_on"
+            android:hint="@string/login_hint"
+            android:inputType="textCapCharacters"
+            android:maxLines="1"
+            android:textColor="@color/vm_text"
+            android:textColorHint="@color/vm_text_disabled"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/txtLoginError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/vm_off"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:visibility="visible"
+            tools:text="Key khong hop le" />
+
+        <Button
+            android:id="@+id/btnLogin"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/btn_vpn_on"
+            android:elevation="0dp"
+            android:stateListAnimator="@null"
+            android:text="@string/login_button"
+            android:textAllCaps="false"
+            android:textColor="@color/vm_btn_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/layoutMain"
         android:layout_width="match_parent"
-        android:layout_height="76dp"
-        android:layout_marginTop="20dp"
-        android:background="@drawable/btn_vpn_off"
-        android:elevation="0dp"
-        android:stateListAnimator="@null"
-        android:text="@string/btn_vpn_off"
-        android:textAllCaps="false"
-        android:textColor="@color/vm_btn_text"
-        android:textSize="20sp"
-        android:textStyle="bold" />
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/btnVpnOn"
+            android:layout_width="match_parent"
+            android:layout_height="76dp"
+            android:background="@drawable/btn_vpn_on"
+            android:elevation="0dp"
+            android:stateListAnimator="@null"
+            android:text="@string/btn_vpn_on"
+            android:textAllCaps="false"
+            android:textColor="@color/vm_btn_text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnVpnOff"
+            android:layout_width="match_parent"
+            android:layout_height="76dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/btn_vpn_off"
+            android:elevation="0dp"
+            android:stateListAnimator="@null"
+            android:text="@string/btn_vpn_off"
+            android:textAllCaps="false"
+            android:textColor="@color/vm_btn_text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>

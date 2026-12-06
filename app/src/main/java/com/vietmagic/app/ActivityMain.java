@@ -20,6 +20,8 @@ package com.vietmagic.app;
 */
 
 import android.Manifest;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -31,7 +33,11 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -48,6 +54,11 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
     private boolean running = false;
     private Button btnOn;
     private Button btnOff;
+    private LinearLayout layoutLogin;
+    private LinearLayout layoutMain;
+    private EditText editKey;
+    private TextView txtLoginError;
+    private Button btnLogin;
 
     private static final int REQUEST_VPN = 1;
     private static final int REQUEST_INVITE = 2;
@@ -112,6 +123,14 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         // Force filtering for all applications + load bundled block config
         ConfigPresets.ensure(this);
 
+        // Key login: without a valid license the VPN is stopped and the buttons stay hidden
+        LicenseManager.License license = LicenseManager.getSaved(this);
+        if (license == null && enabled) {
+            prefs.edit().putBoolean("enabled", false).apply();
+            enabled = false;
+            ServiceSinkhole.stop("license", this, false);
+        }
+
         if (!getIntent().hasExtra(EXTRA_APPROVE)) {
             if (enabled)
                 ServiceSinkhole.start("UI", this);
@@ -121,6 +140,11 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
 
         btnOn = findViewById(R.id.btnVpnOn);
         btnOff = findViewById(R.id.btnVpnOff);
+        layoutLogin = findViewById(R.id.layoutLogin);
+        layoutMain = findViewById(R.id.layoutMain);
+        editKey = findViewById(R.id.editKey);
+        txtLoginError = findViewById(R.id.txtLoginError);
+        btnLogin = findViewById(R.id.btnLogin);
 
         btnOn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -136,7 +160,18 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
             }
         });
 
+        if (btnLogin != null)
+            btnLogin.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    login();
+                }
+            });
+
         updateButtons(enabled);
+        updateLogin(license, false);
+        if (license != null)
+            refreshLicense();
 
         prefs.registerOnSharedPreferenceChangeListener(this);
 
@@ -173,6 +208,11 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         // Keep the buttons in sync (tile, widget or notification may have changed the state)
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
         updateButtons(prefs.getBoolean("enabled", false));
+
+        // License may have expired while the app was in the background
+        LicenseManager.License license = LicenseManager.getSaved(this);
+        if (license == null)
+            updateLogin(null, false);
     }
 
     @Override
@@ -206,6 +246,87 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
             btnOff.setEnabled(enabled);
     }
 
+    private void updateLogin(LicenseManager.License license, boolean showInfo) {
+        if (layoutLogin != null)
+            layoutLogin.setVisibility(license == null ? View.VISIBLE : View.GONE);
+        if (layoutMain != null)
+            layoutMain.setVisibility(license == null ? View.GONE : View.VISIBLE);
+        if (license != null && showInfo)
+            showLicenseInfo(license);
+    }
+
+    // Re-check the key online and refresh config.xml; if the key was deleted or expired, show login again
+    private void refreshLicense() {
+        LicenseManager.refresh(this, new LicenseManager.RefreshCallback() {
+            @Override
+            public void onResult(boolean stillValid) {
+                if (!stillValid)
+                    updateLogin(null, false);
+            }
+        });
+    }
+
+    private void login() {
+        if (editKey == null || btnLogin == null)
+            return;
+        String raw = editKey.getText().toString().trim();
+        if (TextUtils.isEmpty(raw)) {
+            showLoginError(getString(R.string.login_invalid));
+            return;
+        }
+
+        btnLogin.setEnabled(false);
+        btnLogin.setText(R.string.login_checking);
+        if (txtLoginError != null)
+            txtLoginError.setVisibility(View.GONE);
+
+        LicenseManager.activate(this, raw, new LicenseManager.Callback() {
+            @Override
+            public void onResult(LicenseManager.License license, String error) {
+                btnLogin.setEnabled(true);
+                btnLogin.setText(R.string.login_button);
+
+                if (license == null) {
+                    showLoginError(error == null ? getString(R.string.login_invalid) : error);
+                    return;
+                }
+
+                if (editKey != null) {
+                    editKey.setText("");
+                    InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                    if (imm != null)
+                        imm.hideSoftInputFromWindow(editKey.getWindowToken(), 0);
+                }
+
+                showLicenseInfo(license);
+            }
+        });
+    }
+
+    private void showLoginError(String message) {
+        if (txtLoginError != null) {
+            txtLoginError.setText(message);
+            txtLoginError.setVisibility(View.VISIBLE);
+        } else
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private void showLicenseInfo(final LicenseManager.License license) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.login_success)
+                .setMessage(getString(R.string.license_info,
+                        license.key, LicenseManager.formatExpiry(license.expiry)))
+                .setCancelable(false)
+                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        // Hide the login screen and show the VPN buttons
+                        updateLogin(license, false);
+                    }
+                })
+                .show();
+    }
+
     private void turnOff() {
         Log.i(TAG, "Turn off");
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
@@ -215,6 +336,11 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
 
     private void turnOn() {
         Log.i(TAG, "Turn on");
+        if (!LicenseManager.isLicensed(this)) {
+            Toast.makeText(this, R.string.login_required, Toast.LENGTH_LONG).show();
+            updateLogin(null, false);
+            return;
+        }
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
         prefs.edit().putBoolean("enabled", true).apply();
 

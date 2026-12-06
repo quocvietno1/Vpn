@@ -44,6 +44,12 @@ public class ReceiverAutostart extends BroadcastReceiver {
                 // Upgrade settings
                 upgrade(true, context);
 
+                // Do not start the VPN without a valid key
+                if (!LicenseManager.isLicensed(context)) {
+                    Log.i(TAG, "Not licensed, skip starting service");
+                    return;
+                }
+
                 // Start service
                 SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
                 if (prefs.getBoolean("enabled", false))

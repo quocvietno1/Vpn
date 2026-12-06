@@ -375,4 +375,18 @@ Your internet traffic is not being sent to a remote VPN server.</string>
     <string name="fingerprint" translatable="false">ef46f813d2c8a064d72c936b9b96d1cccc989378</string>
     <string name="btn_vpn_on">Turn VPN on</string>
     <string name="btn_vpn_off">Turn VPN off</string>
+
+    <string name="login_title">Đăng nhập</string>
+    <string name="login_hint">Nhập key…</string>
+    <string name="login_button">Đăng nhập</string>
+    <string name="login_checking">Đang kiểm tra…</string>
+    <string name="login_invalid">Key không hợp lệ</string>
+    <string name="login_expired">Key đã hết hạn sử dụng</string>
+    <string name="login_expired_at">Key đã hết hạn: %1$s</string>
+    <string name="login_device_limit">Key đã đủ số thiết bị</string>
+    <string name="login_network">Không kết nối được máy chủ, kiểm tra mạng</string>
+    <string name="login_server_missing">Máy chủ chưa cài đặt - hãy chạy file SQL trong Supabase</string>
+    <string name="login_required">Vui lòng đăng nhập key để sử dụng</string>
+    <string name="login_success">Đăng nhập thành công</string>
+    <string name="license_info">Key: %1$s\nHạn sử dụng: %2$s</string>
 </resources>
