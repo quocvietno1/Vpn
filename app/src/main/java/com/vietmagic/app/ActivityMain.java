@@ -74,6 +74,9 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
 
     private static final int MIN_SDK = Build.VERSION_CODES.LOLLIPOP_MR1;
 
+    // An thanh trang thai (gio, pin, wifi...). Doi thanh false neu muon hien lai.
+    private static final boolean HIDE_STATUS_BAR = true;
+
     // Still used by ServiceSinkhole / other classes
     public static final String ACTION_RULES_CHANGED = "com.vietmagic.app.ACTION_RULES_CHANGED";
     public static final String ACTION_QUEUE_CHANGED = "com.vietmagic.app.ACTION_QUEUE_CHANGED";
@@ -111,6 +114,8 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         setContentView(R.layout.main);
 
         int vmBg = ContextCompat.getColor(this, R.color.vm_bg);
+        if (HIDE_STATUS_BAR)
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         getWindow().setStatusBarColor(vmBg);
         getWindow().setNavigationBarColor(vmBg);
