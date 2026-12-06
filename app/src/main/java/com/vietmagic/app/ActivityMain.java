@@ -48,6 +48,8 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.preference.PreferenceManager;
 
 // Stripped down UI: only a "VPN on" and a "VPN off" button.
@@ -114,8 +116,12 @@ public class ActivityMain extends AppCompatActivity implements SharedPreferences
         setContentView(R.layout.main);
 
         int vmBg = ContextCompat.getColor(this, R.color.vm_bg);
-        if (HIDE_STATUS_BAR)
+        if (HIDE_STATUS_BAR) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN);
+            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                    .hide(WindowInsetsCompat.Type.statusBars());
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         getWindow().setStatusBarColor(vmBg);
         getWindow().setNavigationBarColor(vmBg);
