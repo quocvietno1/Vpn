@@ -20,13 +20,17 @@ jobs:
           #!/usr/bin/env python3
           import hashlib
           import pathlib
+          import re
           import sys
 
           RES = "app/src/main/res/"
           JAVA = "app/src/main/java/com/vietmagic/app/"
 
-          OLD_ACTIVITY_HASH = "66cc58463796984bbf7a1fdf2cf4b5cabc8fc39b5b3bcc5995cde47cd7c7bd8b"
-          NEW_ACTIVITY_HASH = "a09ce9872b62f9cf32c5fa86d8fb44cd1ef0f014c58c31556ec74794ecf23f1e"
+          OLD_ACTIVITY_HASHES = {
+              "66cc58463796984bbf7a1fdf2cf4b5cabc8fc39b5b3bcc5995cde47cd7c7bd8b",  # ban goc
+              "a09ce9872b62f9cf32c5fa86d8fb44cd1ef0f014c58c31556ec74794ecf23f1e",  # ban dang nhap dau tien
+          }
+          NEW_ACTIVITY_HASH = "29aefc514376ce7700b0eafac5ffdb79f1dd56a0c86862d89989e2970feb3a90"
 
 
           def read(p):
@@ -50,7 +54,7 @@ jobs:
           if h == NEW_ACTIVITY_HASH:
               print("ActivityMain.java da cap nhat, bo qua")
           else:
-              assert h == OLD_ACTIVITY_HASH, \
+              assert h in OLD_ACTIVITY_HASHES, \
                   "ActivityMain.java da bi thay doi (" + h + "), khong the ap dung tu dong"
               write(p, r"""package com.vietmagic.app;
 
@@ -75,6 +79,7 @@ jobs:
 
           import android.Manifest;
           import android.app.AlertDialog;
+          import android.content.ClipboardManager;
           import android.content.DialogInterface;
           import android.content.Intent;
           import android.content.SharedPreferences;
@@ -89,6 +94,7 @@ jobs:
           import android.view.View;
           import android.view.inputmethod.InputMethodManager;
           import android.widget.Button;
+          import android.widget.CheckBox;
           import android.widget.EditText;
           import android.widget.LinearLayout;
           import android.widget.TextView;
@@ -113,6 +119,9 @@ jobs:
               private EditText editKey;
               private TextView txtLoginError;
               private Button btnLogin;
+              private CheckBox chkSaveKey;
+              private boolean loggedIn = false;
+              private boolean waitingForVpn = false;
 
               private static final int REQUEST_VPN = 1;
               private static final int REQUEST_INVITE = 2;
@@ -199,6 +208,9 @@ jobs:
                   editKey = findViewById(R.id.editKey);
                   txtLoginError = findViewById(R.id.txtLoginError);
                   btnLogin = findViewById(R.id.btnLogin);
+                  chkSaveKey = findViewById(R.id.chkSaveKey);
+                  Button btnPaste = findViewById(R.id.btnPaste);
+                  Button btnGetKey = findViewById(R.id.btnGetKey);
 
                   btnOn.setOnClickListener(new View.OnClickListener() {
                       @Override
@@ -222,10 +234,37 @@ jobs:
                           }
                       });
 
+                  if (btnPaste != null)
+                      btnPaste.setOnClickListener(new View.OnClickListener() {
+                          @Override
+                          public void onClick(View view) {
+                              pasteKey();
+                          }
+                      });
+
+                  if (btnGetKey != null)
+                      btnGetKey.setOnClickListener(new View.OnClickListener() {
+                          @Override
+                          public void onClick(View view) {
+                              openGetKey();
+                          }
+                      });
+
+                  // Prefill the last key (only when "Luu key" was checked)
+                  if (chkSaveKey != null) {
+                      boolean remember = LicenseManager.isRemember(this);
+                      chkSaveKey.setChecked(remember);
+                      if (remember && editKey != null) {
+                          String lastKey = LicenseManager.getLastKey(this);
+                          if (!TextUtils.isEmpty(lastKey))
+                              editKey.setText(lastKey);
+                      }
+                  }
+
                   updateButtons(enabled);
-                  updateLogin(license, false);
-                  if (license != null)
-                      refreshLicense();
+                  // Always ask for the key when the app is opened
+                  loggedIn = false;
+                  updateLogin(null, false);
 
                   prefs.registerOnSharedPreferenceChangeListener(this);
 
@@ -263,10 +302,21 @@ jobs:
                   SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
                   updateButtons(prefs.getBoolean("enabled", false));
 
-                  // License may have expired while the app was in the background
-                  LicenseManager.License license = LicenseManager.getSaved(this);
-                  if (license == null)
+                  // Ask for the key again after leaving the app
+                  if (!loggedIn)
                       updateLogin(null, false);
+              }
+
+              @Override
+              protected void onStop() {
+                  super.onStop();
+
+                  if (Build.VERSION.SDK_INT < MIN_SDK || Util.hasXposed(this))
+                      return;
+
+                  // Require the key again on the next open, except while the system VPN dialog is showing
+                  if (!waitingForVpn)
+                      loggedIn = false;
               }
 
               @Override
@@ -309,23 +359,12 @@ jobs:
                       showLicenseInfo(license);
               }
 
-              // Re-check the key online and refresh config.xml; if the key was deleted or expired, show login again
-              private void refreshLicense() {
-                  LicenseManager.refresh(this, new LicenseManager.RefreshCallback() {
-                      @Override
-                      public void onResult(boolean stillValid) {
-                          if (!stillValid)
-                              updateLogin(null, false);
-                      }
-                  });
-              }
-
               private void login() {
                   if (editKey == null || btnLogin == null)
                       return;
                   String raw = editKey.getText().toString().trim();
                   if (TextUtils.isEmpty(raw)) {
-                      showLoginError(getString(R.string.login_invalid));
+                      showLoginError(getString(R.string.login_empty));
                       return;
                   }
 
@@ -345,6 +384,10 @@ jobs:
                               return;
                           }
 
+                          // Remember the key for the next login if "Luu key" is checked
+                          if (chkSaveKey != null)
+                              LicenseManager.setRemember(ActivityMain.this, license.key, chkSaveKey.isChecked());
+
                           if (editKey != null) {
                               editKey.setText("");
                               InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
@@ -355,6 +398,29 @@ jobs:
                           showLicenseInfo(license);
                       }
                   });
+              }
+
+              private void pasteKey() {
+                  try {
+                      ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                      if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null)
+                          return;
+                      CharSequence text = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                      if (!TextUtils.isEmpty(text) && editKey != null) {
+                          editKey.setText(text.toString().trim());
+                          editKey.setSelection(editKey.getText().length());
+                      }
+                  } catch (Throwable ex) {
+                      Log.w(TAG, "Paste failed: " + ex);
+                  }
+              }
+
+              private void openGetKey() {
+                  try {
+                      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.get_key_url))));
+                  } catch (Throwable ex) {
+                      Toast.makeText(this, R.string.login_network, Toast.LENGTH_LONG).show();
+                  }
               }
 
               private void showLoginError(String message) {
@@ -375,6 +441,7 @@ jobs:
                               @Override
                               public void onClick(DialogInterface dialog, int which) {
                                   // Hide the login screen and show the VPN buttons
+                                  loggedIn = true;
                                   updateLogin(license, false);
                               }
                           })
@@ -433,6 +500,7 @@ jobs:
                       } else {
                           Log.i(TAG, "Start intent=" + prepare);
                           // System VPN permission dialog (com.android.vpndialogs.ConfirmDialog)
+                          waitingForVpn = true;
                           startActivityForResult(prepare, REQUEST_VPN);
                       }
                   } catch (Throwable ex) {
@@ -448,6 +516,7 @@ jobs:
                   Util.logExtras(data);
 
                   if (requestCode == REQUEST_VPN) {
+                      waitingForVpn = false;
                       // Handle VPN approval
                       SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
                       prefs.edit().putBoolean("enabled", resultCode == RESULT_OK).apply();
@@ -544,6 +613,8 @@ jobs:
               private static final String PREF_EXPIRY = "expiry";
               private static final String PREF_ITEM = "item_name";
               private static final String PREF_LAST_SEEN = "last_seen";
+              private static final String PREF_LAST_KEY = "last_key";
+              private static final String PREF_REMEMBER = "remember_key";
 
               private static final String CONFIG = "config.xml";
 
@@ -643,11 +714,30 @@ jobs:
                   prefs(context).edit().remove(PREF_KEY).remove(PREF_EXPIRY).remove(PREF_ITEM).apply();
               }
 
+              // Key remembered for the next login (the "Luu key" checkbox)
+              public static String getLastKey(Context context) {
+                  return prefs(context).getString(PREF_LAST_KEY, "");
+              }
+
+              public static boolean isRemember(Context context) {
+                  return prefs(context).getBoolean(PREF_REMEMBER, true);
+              }
+
+              public static void setRemember(Context context, String key, boolean remember) {
+                  SharedPreferences.Editor editor = prefs(context).edit().putBoolean(PREF_REMEMBER, remember);
+                  if (remember)
+                      editor.putString(PREF_LAST_KEY, key);
+                  else
+                      editor.remove(PREF_LAST_KEY);
+                  editor.apply();
+              }
+
               // Calls public.activate_key(p_key, p_device), returns the parsed JSON response
               private static JSONObject callRpc(Context context, String rawKey) throws Exception {
                   JSONObject body = new JSONObject();
                   body.put("p_key", rawKey.trim());
                   body.put("p_device", deviceId(context));
+                  body.put("p_app", "vpn");
 
                   HttpURLConnection c = (HttpURLConnection)
                           new URL(API + "/rest/v1/rpc/activate_key").openConnection();
@@ -747,6 +837,8 @@ jobs:
                                           : app.getString(R.string.login_expired);
                               } else if ("device_limit".equals(status)) {
                                   error = app.getString(R.string.login_device_limit);
+                              } else if ("wrong_app".equals(status)) {
+                                  error = app.getString(R.string.login_wrong_app);
                               } else {
                                   error = app.getString(R.string.login_invalid);
                               }
@@ -771,50 +863,6 @@ jobs:
                       }
                   }).start();
               }
-
-              // Re-checks the saved key with the server and refreshes config.xml (best effort).
-              // Offline: keeps the saved license.
-              public static void refresh(final Context context, final RefreshCallback callback) {
-                  final Context app = context.getApplicationContext();
-                  final License saved = getSaved(app);
-                  if (saved == null) {
-                      if (callback != null)
-                          callback.onResult(false);
-                      return;
-                  }
-                  new Thread(new Runnable() {
-                      @Override
-                      public void run() {
-                          boolean valid = true;
-                          try {
-                              JSONObject res = callRpc(app, saved.key);
-                              if ("ok".equals(res.optString("status"))) {
-                                  long expiry = parseIso(res.optString("expires_at"));
-                                  if (expiry > 0)
-                                      prefs(app).edit()
-                                              .putLong(PREF_EXPIRY, expiry)
-                                              .putString(PREF_ITEM, res.optString("item_name", saved.itemName))
-                                              .apply();
-                                  downloadConfig(app, res.optString("config_url", ""));
-                              } else {
-                                  clear(app);
-                                  valid = false;
-                              }
-                          } catch (Exception ex) {
-                              // Offline or server error: keep the saved license
-                              Log.w(TAG, "Refresh failed: " + ex);
-                          }
-                          final boolean stillValid = valid;
-                          new Handler(Looper.getMainLooper()).post(new Runnable() {
-                              @Override
-                              public void run() {
-                                  if (callback != null)
-                                      callback.onResult(stillValid);
-                              }
-                          });
-                      }
-                  }).start();
-              }
           }
           """)
 
@@ -830,97 +878,329 @@ jobs:
               android:padding="32dp"
               tools:context=".ActivityMain">
 
+              <TextView
+                  android:id="@+id/txtAppName"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="@string/home_title"
+                  android:textColor="@color/vm_text"
+                  android:textSize="32sp"
+                  android:textStyle="bold" />
+
+              <ImageView
+                  android:id="@+id/imgLogo"
+                  android:layout_width="96dp"
+                  android:layout_height="96dp"
+                  android:layout_marginTop="12dp"
+                  android:contentDescription="@string/home_title"
+                  android:src="@mipmap/ic_launcher" />
+
               <LinearLayout
                   android:id="@+id/layoutLogin"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
+                  android:layout_marginTop="24dp"
                   android:gravity="center"
                   android:orientation="vertical">
 
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="@string/login_title"
-                      android:textColor="@color/vm_text"
-                      android:textSize="24sp"
-                      android:textStyle="bold" />
-
-                  <EditText
-                      android:id="@+id/editKey"
+                  <LinearLayout
+                      android:id="@+id/layoutLoginCard"
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="24dp"
-                      android:backgroundTint="@color/vm_on"
-                      android:hint="@string/login_hint"
-                      android:inputType="textCapCharacters"
-                      android:maxLines="1"
-                      android:textColor="@color/vm_text"
-                      android:textColorHint="@color/vm_text_disabled"
-                      android:textSize="18sp" />
+                      android:background="@drawable/bg_login_card"
+                      android:orientation="vertical"
+                      android:padding="24dp">
 
-                  <TextView
-                      android:id="@+id/txtLoginError"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="12dp"
-                      android:textColor="@color/vm_off"
-                      android:textSize="14sp"
-                      android:visibility="gone"
-                      tools:visibility="visible"
-                      tools:text="Key khong hop le" />
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_gravity="center_horizontal"
+                          android:text="@string/login_title"
+                          android:textColor="@color/vm_text"
+                          android:textSize="24sp"
+                          android:textStyle="bold" />
+
+                      <LinearLayout
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="20dp"
+                          android:gravity="center_vertical"
+                          android:orientation="horizontal">
+
+                          <EditText
+                              android:id="@+id/editKey"
+                              android:layout_width="0dp"
+                              android:layout_height="wrap_content"
+                              android:layout_weight="1"
+                              android:backgroundTint="@color/vm_on"
+                              android:hint="@string/login_hint"
+                              android:inputType="textCapCharacters"
+                              android:maxLines="1"
+                              android:textColor="@color/vm_text"
+                              android:textColorHint="@color/vm_text_disabled"
+                              android:textSize="16sp" />
+
+                          <Button
+                              android:id="@+id/btnPaste"
+                              android:layout_width="wrap_content"
+                              android:layout_height="40dp"
+                              android:layout_marginStart="8dp"
+                              android:background="@drawable/btn_small"
+                              android:elevation="0dp"
+                              android:minWidth="0dp"
+                              android:paddingStart="16dp"
+                              android:paddingEnd="16dp"
+                              android:stateListAnimator="@null"
+                              android:text="@string/login_paste"
+                              android:textAllCaps="false"
+                              android:textColor="@color/vm_on"
+                              android:textSize="14sp" />
+                      </LinearLayout>
+
+                      <TextView
+                          android:id="@+id/txtLoginError"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="12dp"
+                          android:textColor="@color/vm_off"
+                          android:textSize="14sp"
+                          android:visibility="gone"
+                          tools:visibility="visible"
+                          tools:text="Key khong hop le" />
+
+                      <CheckBox
+                          android:id="@+id/chkSaveKey"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="12dp"
+                          android:buttonTint="@color/vm_on"
+                          android:checked="true"
+                          android:text="@string/login_save_key"
+                          android:textColor="@color/vm_text"
+                          android:textSize="14sp" />
+
+                      <Button
+                          android:id="@+id/btnLogin"
+                          android:layout_width="wrap_content"
+                          android:layout_height="52dp"
+                          android:layout_gravity="center_horizontal"
+                          android:layout_marginTop="16dp"
+                          android:background="@drawable/btn_login"
+                          android:elevation="0dp"
+                          android:minWidth="180dp"
+                          android:paddingStart="40dp"
+                          android:paddingEnd="40dp"
+                          android:stateListAnimator="@null"
+                          android:text="@string/login_button"
+                          android:textAllCaps="false"
+                          android:textColor="@color/vm_btn_text"
+                          android:textSize="16sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
 
                   <Button
-                      android:id="@+id/btnLogin"
-                      android:layout_width="match_parent"
-                      android:layout_height="64dp"
-                      android:layout_marginTop="24dp"
-                      android:background="@drawable/btn_vpn_on"
+                      android:id="@+id/btnGetKey"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="12dp"
+                      android:background="@android:color/transparent"
                       android:elevation="0dp"
                       android:stateListAnimator="@null"
-                      android:text="@string/login_button"
+                      android:text="@string/login_get_key"
                       android:textAllCaps="false"
-                      android:textColor="@color/vm_btn_text"
-                      android:textSize="18sp"
-                      android:textStyle="bold" />
+                      android:textColor="@color/vm_on"
+                      android:textSize="15sp" />
               </LinearLayout>
 
               <LinearLayout
                   android:id="@+id/layoutMain"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
+                  android:layout_marginTop="24dp"
                   android:gravity="center"
                   android:orientation="vertical"
                   android:visibility="gone">
 
                   <Button
                       android:id="@+id/btnVpnOn"
-                      android:layout_width="match_parent"
-                      android:layout_height="76dp"
+                      android:layout_width="wrap_content"
+                      android:layout_height="64dp"
                       android:background="@drawable/btn_vpn_on"
                       android:elevation="0dp"
+                      android:minWidth="220dp"
+                      android:paddingStart="40dp"
+                      android:paddingEnd="40dp"
                       android:stateListAnimator="@null"
                       android:text="@string/btn_vpn_on"
                       android:textAllCaps="false"
                       android:textColor="@color/vm_btn_text"
-                      android:textSize="20sp"
+                      android:textSize="18sp"
                       android:textStyle="bold" />
 
                   <Button
                       android:id="@+id/btnVpnOff"
-                      android:layout_width="match_parent"
-                      android:layout_height="76dp"
-                      android:layout_marginTop="20dp"
+                      android:layout_width="wrap_content"
+                      android:layout_height="64dp"
+                      android:layout_marginTop="16dp"
                       android:background="@drawable/btn_vpn_off"
                       android:elevation="0dp"
+                      android:minWidth="220dp"
+                      android:paddingStart="40dp"
+                      android:paddingEnd="40dp"
                       android:stateListAnimator="@null"
                       android:text="@string/btn_vpn_off"
                       android:textAllCaps="false"
                       android:textColor="@color/vm_btn_text"
-                      android:textSize="20sp"
+                      android:textSize="18sp"
                       android:textStyle="bold" />
               </LinearLayout>
           </LinearLayout>
           """)
+
+          # ---------------------------------------------------------------- drawables
+          write(RES + "drawable/bg_login_card.xml", r"""<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <solid android:color="#2D313A" />
+              <stroke
+                  android:width="2dp"
+                  android:color="#000000" />
+              <corners android:radius="16dp" />
+          </shape>
+          """)
+          write(RES + "drawable/btn_login.xml", r"""<?xml version="1.0" encoding="utf-8"?>
+          <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+              android:color="#44FFFFFF">
+              <item>
+                  <selector>
+                      <item android:state_enabled="false">
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_disabled" />
+                              <stroke
+                                  android:width="2dp"
+                                  android:color="#000000" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                      <item android:state_pressed="true">
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_on_pressed" />
+                              <stroke
+                                  android:width="2dp"
+                                  android:color="#000000" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                      <item>
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_on" />
+                              <stroke
+                                  android:width="2dp"
+                                  android:color="#000000" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                  </selector>
+              </item>
+          </ripple>
+          """)
+          write(RES + "drawable/btn_small.xml", r"""<?xml version="1.0" encoding="utf-8"?>
+          <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+              android:color="#3322C55E">
+              <item>
+                  <selector>
+                      <item android:state_pressed="true">
+                          <shape android:shape="rectangle">
+                              <solid android:color="#3322C55E" />
+                              <stroke
+                                  android:width="2dp"
+                                  android:color="@color/vm_on" />
+                              <corners android:radius="8dp" />
+                          </shape>
+                      </item>
+                      <item>
+                          <shape android:shape="rectangle">
+                              <stroke
+                                  android:width="2dp"
+                                  android:color="@color/vm_on" />
+                              <corners android:radius="8dp" />
+                          </shape>
+                      </item>
+                  </selector>
+              </item>
+          </ripple>
+          """)
+          write(RES + "drawable/btn_vpn_on.xml", r"""<?xml version="1.0" encoding="utf-8"?>
+          <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+              android:color="#44FFFFFF">
+              <item>
+                  <selector>
+                      <item android:state_enabled="false">
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_disabled" />
+                              <stroke android:width="3dp" android:color="@color/vm_border" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                      <item android:state_pressed="true">
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_on_pressed" />
+                              <stroke android:width="3dp" android:color="@color/vm_border" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                      <item>
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_on" />
+                              <stroke android:width="3dp" android:color="@color/vm_border" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                  </selector>
+              </item>
+          </ripple>
+          """)
+          write(RES + "drawable/btn_vpn_off.xml", r"""<?xml version="1.0" encoding="utf-8"?>
+          <ripple xmlns:android="http://schemas.android.com/apk/res/android"
+              android:color="#44FFFFFF">
+              <item>
+                  <selector>
+                      <item android:state_enabled="false">
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_disabled" />
+                              <stroke android:width="3dp" android:color="@color/vm_border" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                      <item android:state_pressed="true">
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_off_pressed" />
+                              <stroke android:width="3dp" android:color="@color/vm_border" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                      <item>
+                          <shape android:shape="rectangle">
+                              <solid android:color="@color/vm_off" />
+                              <stroke android:width="3dp" android:color="@color/vm_border" />
+                              <corners android:radius="12dp" />
+                          </shape>
+                      </item>
+                  </selector>
+              </item>
+          </ripple>
+          """)
+
+          # ---------------------------------------------------------------- version 1.0.0
+          p = "app/build.gradle"
+          s = read(p)
+          if 'versionName = "1.0.0"' in s:
+              print("build.gradle: da la 1.0.0, bo qua")
+          else:
+              s2 = re.sub(r'versionName\s*=\s*"[^"]*"', 'versionName = "1.0.0"', s, count=1)
+              assert s2 != s, "Khong tim thay versionName trong app/build.gradle"
+              write(p, s2)
+              print("build.gradle: versionName = 1.0.0")
 
           # ---------------------------------------------------------------- SQL cho Supabase
           write("tools/supabase_activate_key.sql", r"""-- Chay 1 lan trong Supabase Dashboard > SQL Editor.
@@ -931,7 +1211,10 @@ jobs:
           --    where table_name = 'keys' and column_name = 'device_ids';
           -- Ham ho tro ca jsonb lan text[].
 
-          create or replace function public.activate_key(p_key text, p_device text)
+          -- Xoa phien ban cu (2 tham so) neu co
+          drop function if exists public.activate_key(text, text);
+
+          create or replace function public.activate_key(p_key text, p_device text, p_app text)
           returns jsonb
           language plpgsql
           security definer
@@ -952,6 +1235,24 @@ jobs:
 
               if not found then
                   return jsonb_build_object('status', 'invalid');
+              end if;
+
+              -- Key chi dung duoc cho dung loai app da tao ra no:
+              --   p_app = 'vpn'   -> key cua muc VPN
+              --   p_app = 'files' -> key cua muc file (app kia)
+              -- Key '*' dung cho moi app.
+              if coalesce(k.item_name, '') <> '*' then
+                  if p_app = 'vpn' then
+                      if not exists (select 1 from public.items i
+                                      where i.name = k.item_name and i.file_role = 'vpn') then
+                          return jsonb_build_object('status', 'wrong_app', 'item_name', k.item_name);
+                      end if;
+                  else
+                      if not exists (select 1 from public.items i
+                                      where i.name = k.item_name and i.file_role in ('main', 'original')) then
+                          return jsonb_build_object('status', 'wrong_app', 'item_name', k.item_name);
+                      end if;
+                  end if;
               end if;
 
               -- Kich hoat lan dau: bat dau tinh gio tu luc dung key
@@ -1015,17 +1316,17 @@ jobs:
           end;
           $$;
 
-          revoke all on function public.activate_key(text, text) from public;
-          grant execute on function public.activate_key(text, text) to anon, authenticated;
+          revoke all on function public.activate_key(text, text, text) from public;
+          grant execute on function public.activate_key(text, text, text) to anon, authenticated;
 
           -- Test nhanh (thay bang key that):
-          -- select public.activate_key('AAAA-BBBB-CCCC-DDDD', 'test-device');
+          -- select public.activate_key('AAAA-BBBB-CCCC-DDDD', 'test-device', 'vpn');
           """)
 
           # ---------------------------------------------------------------- strings.xml
           p = RES + "values/strings.xml"
           s = read(p)
-          if "login_checking" not in s:
+          if "login_wrong_app" not in s:
               if "login_title" in s:
                   # Bo khoi chuoi dang nhap cu (neu workflow truoc da chay)
                   i = s.index('    <string name="login_title">')
@@ -1040,8 +1341,15 @@ jobs:
               <string name="btn_vpn_off">Turn VPN off</string>
 
               <string name="login_title">Đăng nhập</string>
+              <string name="home_title">Việt Magic</string>
+              <string name="login_wrong_app">Key này không dùng cho app này</string>
               <string name="login_hint">Nhập key…</string>
               <string name="login_button">Đăng nhập</string>
+              <string name="login_paste">Dán</string>
+              <string name="login_save_key">Lưu key</string>
+              <string name="login_get_key">Lấy key</string>
+              <string name="login_empty">Vui lòng nhập key</string>
+              <string name="get_key_url" translatable="false">https://example.com</string>
               <string name="login_checking">Đang kiểm tra…</string>
               <string name="login_invalid">Key không hợp lệ</string>
               <string name="login_expired">Key đã hết hạn sử dụng</string>
@@ -1054,7 +1362,7 @@ jobs:
               <string name="license_info">Key: %1$s\\nHạn sử dụng: %2$s</string>
           </resources>"""
               write(p, replace_once(s, old, new, "strings.xml"))
-              print("strings.xml: da them chuoi dang nhap")
+              print("strings.xml: da cap nhat chuoi dang nhap")
 
           # ---------------------------------------------------------------- BlockConfig.java
           p = JAVA + "BlockConfig.java"
@@ -1107,7 +1415,7 @@ jobs:
               write(p, s)
               print("ReceiverAutostart.java: da chan tu khoi dong khi chua dang nhap")
 
-          print("Da them dang nhap key + tai config.xml tu Supabase")
+          print("Da cap nhat dang nhap key + giao dien moi")
           PYEOF
 
       - uses: actions/setup-java@v4
@@ -1137,7 +1445,7 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add -A app/src tools
+          git add -A app/src tools app/build.gradle
           git commit -m "Them dang nhap key Supabase" || echo "khong co thay doi"
           for i in 1 2 3 4 5; do
             git pull --rebase origin "$GITHUB_REF_NAME" && git push && exit 0
